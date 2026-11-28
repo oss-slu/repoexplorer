@@ -486,3 +486,114 @@ h1 {
     white-space: nowrap;
     transform: translate(-50%, -50%) rotate(270deg);
 }
+
+@media (max-width: 1100px) {
+    .container {
+        padding: 20px 24px;
+    }
+
+    .sidebar {
+        width: 210px;
+    }
+    .dashboard-top-row,
+    .dashboard-top-row--wide-left {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-chart-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .heatmap-table {
+        overflow-x: auto;
+    }
+}
+
+@media (max-width: 768px) {
+    .container {
+        padding: 16px;
+    }
+    h1 {
+        font-size: 1.5rem;
+        margin-bottom: 16px;
+    }
+
+    .page-body {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .sidebar,
+    .sidebar.closed {
+        width: 100%;
+        min-height: 0;
+    }
+
+    .sidebar-reset-button {
+        margin-top: 24px;
+    }
+
+    .nav-bar {
+        flex-wrap: wrap;
+    }
+
+    .dashboard,
+    .dashboard-top-row,
+    .dashboard-chart-grid {
+        gap: 16px;
+    }
+
+    .dashboard-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-table-col,
+    .dashboard-summary-grid > div,
+    .about-box {
+        padding: 16px;
+    }
+
+    .tab-placeholder {
+        padding: 24px;
+    }
+}
+
+@media (max-width: 480px) {
+    .container {
+        padding: 12px;
+    }
+
+    h1 {
+        font-size: 1.25rem;
+    }
+    .nav-bar {
+        gap: 4px;
+    }
+
+    .nav-bar.pills .nav-item {
+        padding: 6px 12px;
+        font-size: 14px;
+    }
+
+    .nav-bar.tabs .nav-item {
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+
+    .data-block {
+        gap: 12px;
+    }
+
+    .data-block-icon svg {
+        width: 32px;
+        height: 32px;
+    }
+
+    .data-block-content h2 {
+        font-size: 15px;
+    }
+
+    .about-box pre {
+        font-size: 14px;
+    }
+}
