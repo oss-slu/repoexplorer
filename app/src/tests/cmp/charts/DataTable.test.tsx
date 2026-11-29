@@ -45,12 +45,21 @@ describe('DataTable', () => {
         const ucscRow = await screen.findByRole('row', {
             name: 'University of California, Santa Cruz 150',
         });
-        expect(
-            within(sluRow).getByRole('cell', { name: '275' }),
-        ).toBeInTheDocument();
+        const sluCountCell = within(sluRow).getByRole('cell', { name: '275' });
+        const universityCell = within(sluRow).getByRole('cell', {
+            name: 'Saint Louis University',
+        });
+        expect(sluCountCell).toBeInTheDocument();
         expect(
             within(ucscRow).getByRole('cell', { name: '150' }),
         ).toBeInTheDocument();
+
+        expect(sluCountCell).toHaveClass(
+            'data-table__cell',
+            'data-table__cell--count'
+        );
+        expect(universityCell).toHaveClass('data-table__cell');
+        expect(universityCell).not.toHaveClass('data-table__cell--count');
     });
 
     it('renders an error massage on fetch failure', async () => {
@@ -101,11 +110,75 @@ describe('DataTable', () => {
         expect(screen.getByText('Repository 500')).toBeInTheDocument();
     });
 
-    it('loads next 500 repositories when scrolling near bottom', async () => {
+    it('shows full security scorecard count when only first page loaded', async () => {
         const firstPage = Array.from({ length: 500 }, (_, index) => ({
-            fullName: `Repository ${index + 1}`,
+                htmlUrl: `https://github.com/example/repo-${index + 1}`,
+                totalScore: 8,
         }));
-        const secondPage = [{ fullName: 'Repository 501' }];
+
+        globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+            const url = new URL(String(input), 'http://localhost');
+
+            if (url.pathname.endsWith('/count')) {
+                return {
+                    ok: true,
+                    json: async () => ({ totalCount: 501 }),
+                } as Response;
+            }
+
+            return {
+                ok: true,
+                json: async () => ({
+                    securityScorecardByRepo: firstPage,
+                }),
+            } as Response;
+        }) as typeof fetch;
+
+        render(
+            <DataTable
+                title="Security scorecard"
+                endpoint="security/securityScorecardByRepo"
+                scrollable
+                showRowMessage
+            />,
+        );
+
+        expect(await screen.findByText(/of 501/)).toBeInTheDocument();
+        expect(await screen.findByText('https://github.com/example/repo-500')).toBeInTheDocument();
+    });
+
+    it.each([
+        {
+            tableName: 'Browse Repositories',
+            endpoint: 'overview/repositories',
+            isSecurity: false,
+            firstRow: 'Repository 1',
+            nextRow: 'Repository 501',
+        },
+        {
+            tableName: 'Security scorecard',
+            endpoint: 'security/securityScorecardByRepo',
+            isSecurity: true,
+            firstRow: 'https://github.com/example/repo-1',
+            nextRow: 'https://github.com/example/repo-501',
+        }
+    ])
+    ('loads next 500 rows on $tableName when scrolling near bottom', 
+        async ({ tableName, endpoint, isSecurity, firstRow, nextRow }) => {
+            const makeRows = (start: number, count: number) =>
+                Array.from({ length: count }, (_, index) => {
+                    const id = start + index;
+                    
+                    return isSecurity
+                        ? {
+                            htmlUrl: `https://github.com/example/repo-${id}`,
+                            totalScore: 8,      
+                        }
+                        : { fullName: `Repository ${id}` };
+                });
+
+        const firstPage = makeRows(1, 500);
+        const secondPage = makeRows(501, 1);
 
         const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
             const url = new URL(String(input), 'http://localhost');
@@ -122,7 +195,7 @@ describe('DataTable', () => {
 
             return {
                 ok: true,
-                json: async () => rows,
+                json: async () => isSecurity ? { securityScorecardByRepo: rows } : rows,
             } as Response;
         });
 
@@ -151,20 +224,20 @@ describe('DataTable', () => {
         try {
             render(
                 <DataTable
-                    title="Browse Repositories"
-                    endpoint="overview/repositories"
+                    title={tableName}
+                    endpoint={endpoint}
                     scrollable
                     showRowMessage={false}
                 />,
             );
-            expect(await screen.findByText('Repository 1')).toBeInTheDocument();
+            expect(await screen.findByText(firstRow)).toBeInTheDocument();
 
             const container = screen.getByRole('table').parentElement!;
             container.scrollTop = 1600;
             fireEvent.scroll(container);
 
             expect(
-                await screen.findByText('Repository 501'),
+                await screen.findByText(nextRow),
             ).toBeInTheDocument();
 
             const requestedUrls = fetchMock.mock.calls
@@ -197,5 +270,6 @@ describe('DataTable', () => {
                 Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');
             }
         }
-    })
+    });
+    
 });
