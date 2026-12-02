@@ -11,7 +11,7 @@ function mapRowToCamelCase<T>(row: Record<string, unknown>): T {
     for (const key in row) {
         const camelKey = toCamel(key);
         let value = row[key];
-        
+
         if (typeof value === 'string' && /^-?\d+$/.test(value)) {
             const parsedNum = Number(value);
 
@@ -38,7 +38,7 @@ export class PostgresDataSource implements AppDataSource {
                 ORDER BY stargazers_count DESC LIMIT ${REPOS_LIMIT}
             )
         `);
-        
+
         return result.rows.map((row) => mapRowToCamelCase<repoData>(row));
     }
 

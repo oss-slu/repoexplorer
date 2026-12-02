@@ -13,12 +13,11 @@ describe('PostgresDataSource', () => {
     let queryMock: ReturnType<typeof jest.fn>;
 
     beforeAll(async () => {
-
         jest.resetModules();
 
         const { PostgresDataSource } = await import('../../db/dataSource');
         const connect = await import('../../db/connect');
-        
+
         dataSource = new PostgresDataSource();
         queryMock = connect.query as unknown as ReturnType<typeof jest.fn>;
     });

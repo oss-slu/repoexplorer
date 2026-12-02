@@ -8,21 +8,21 @@ import { filterData } from '../utils/filter';
 import { PostgresDataSource } from '../db/dataSource';
 import { query } from '../db/connect';
 import { toCamel } from '../utils/strings';
+import { getSnapshot, hasActiveFilters } from '../db/snapshots';
 
 const DEFAULT_PAGE_SIZE = 500;
 const MAX_PAGE_SIZE = 1000;
 
-const SECURITY_REPO_FILTER_COLUMNS: Partial < Record<keyof repoData, string> > =
-    {
-        university: 'university',
-        language: 'language',
-        license: 'license',
-        typePredictionGpt5Mini: 'type_prediction_gpt5_mini',
-        affiliationPredictionGpt5Mini: 'affiliation_prediction_gpt5_mini',
-        stargazersCount: 'stargazers_count',
-        forksCount: 'forks_count',
-        releaseDownloads: 'release_downloads',
-    };
+const SECURITY_REPO_FILTER_COLUMNS: Partial<Record<keyof repoData, string>> = {
+    university: 'university',
+    language: 'language',
+    license: 'license',
+    typePredictionGpt5Mini: 'type_prediction_gpt5_mini',
+    affiliationPredictionGpt5Mini: 'affiliation_prediction_gpt5_mini',
+    stargazersCount: 'stargazers_count',
+    forksCount: 'forks_count',
+    releaseDownloads: 'release_downloads',
+};
 
 function parseIntegerQueryValue(value: unknown): number | null {
     if (typeof value !== 'string' || value.trim() === '') {
@@ -37,17 +37,11 @@ function normalizedFilterValues(value: unknown): string[] {
     const values = Array.isArray(value) ? value : [value];
 
     return values
-        .filter(
-            (item): item is string | number =>
-                typeof item === 'string' || typeof item === 'number',
-        )
+        .filter((item): item is string | number => typeof item === 'string' || typeof item === 'number')
         .map(String);
 }
 
-function buildSecurityFilterClauses(
-    filters: Record<string, unknown>,
-    values: unknown[],
-): string[] {
+function buildSecurityFilterClauses(filters: Record<string, unknown>, values: unknown[]): string[] {
     if (filters.license !== undefined) {
         const licenseValues = normalizedFilterValues(filters.license);
 
@@ -59,10 +53,8 @@ function buildSecurityFilterClauses(
             values.push(value.toLowerCase());
             return `$${values.length}`;
         });
-        
-        return [
-            `LOWER(s.license::text) IN (${placeholders.join(', ')})`,
-        ];
+
+        return [`LOWER(s.license::text) IN (${placeholders.join(', ')})`];
     }
 
     const repoFilters = { ...filters };
@@ -73,9 +65,7 @@ function buildSecurityFilterClauses(
     }
 
     const activeFilters = Object.keys(repoFilters).filter(
-        (key) =>
-            key in FILTERABLE_REPO_FIELDS &&
-            !['', 'All', '0'].includes(String(repoFilters[key])),
+        (key) => key in FILTERABLE_REPO_FIELDS && !['', 'All', '0'].includes(String(repoFilters[key])),
     );
 
     if (activeFilters.length === 0) {
@@ -94,9 +84,7 @@ function buildSecurityFilterClauses(
         }
 
         const rawValue = repoFilters[key];
-        const rawValues = Array.isArray(rawValue)
-            ? rawValue
-            : [rawValue];
+        const rawValues = Array.isArray(rawValue) ? rawValue : [rawValue];
 
         if (mode === 'exact') {
             const filterValues = normalizedFilterValues(rawValues);
@@ -111,9 +99,7 @@ function buildSecurityFilterClauses(
                 return `$${values.length}`;
             });
 
-            repoClause.push(
-                `LOWER(r.${column}::text) IN (${placeholders.join(', ')})`,
-            );
+            repoClause.push(`LOWER(r.${column}::text) IN (${placeholders.join(', ')})`);
             continue;
         }
 
@@ -142,10 +128,7 @@ function buildSecurityFilterClauses(
     ];
 }
 
-function buildSecurityWhereClause(
-    filters: Record<string, unknown>,
-    values: unknown[],
-): string {
+function buildSecurityWhereClause(filters: Record<string, unknown>, values: unknown[]): string {
     const clauses = buildSecurityFilterClauses(filters, values);
 
     return clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -209,7 +192,7 @@ const SUB_ENDPOINTS = {
 
 const endpoints = Object.keys(SUB_ENDPOINTS) as (keyof RespSecurity)[];
 
-function makeResponse(rows: secrData[]): RespSecurity {
+export function makeResponse(rows: secrData[]): RespSecurity {
     return Object.fromEntries(endpoints.map((endpoint) => [endpoint, SUB_ENDPOINTS[endpoint](rows)])) as RespSecurity;
 }
 
@@ -217,19 +200,26 @@ export function createSecurityRouter(dataSource: AppDataSource) {
     const router = Router();
     const isPostgresDataSource = dataSource instanceof PostgresDataSource;
 
-    async function getFilteredSecurityData(
-        query: Parameters<typeof filterData>[1],
-    ): Promise<secrData[]> {
-        const [data, repoRows] = await Promise.all([
-            dataSource.getSecrData(),
-            dataSource.getRepoData(),
-        ]);
+    async function getFilteredSecurityData(query: Parameters<typeof filterData>[1]): Promise<secrData[]> {
+        const [data, repoRows] = await Promise.all([dataSource.getSecrData(), dataSource.getRepoData()]);
 
         return filterSecurityData(query, data, repoRows);
     }
 
     router.get(BASE_SECURITY, async (req, res, next) => {
         try {
+            const hasSecurityFilters =
+                req.query.license !== undefined ||
+                req.query.repoLicense !== undefined ||
+                hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS);
+
+            if (isPostgresDataSource && !hasSecurityFilters) {
+                const snapshot = await getSnapshot<RespSecurity>('api_security');
+                if (snapshot) {
+                    res.json(snapshot);
+                    return;
+                }
+            }
             const filtered = await getFilteredSecurityData(req.query);
             res.json(makeResponse(filtered));
         } catch (error) {
@@ -237,57 +227,44 @@ export function createSecurityRouter(dataSource: AppDataSource) {
         }
     });
 
-    router.get(
-        `${BASE_SECURITY}/securityScorecardByRepo/count`,
-        async (req, res, next) => {
-            try {
-                const filters = req.query as Record<string, unknown>;
+    router.get(`${BASE_SECURITY}/securityScorecardByRepo/count`, async (req, res, next) => {
+        try {
+            const filters = req.query as Record<string, unknown>;
 
-                if (!isPostgresDataSource) {
-                    const filtered = await getFilteredSecurityData(req.query);
-                    res.json({ totalCount: filtered.length });
-                    return;
-                }
+            if (!isPostgresDataSource) {
+                const filtered = await getFilteredSecurityData(req.query);
+                res.json({ totalCount: filtered.length });
+                return;
+            }
 
-                const values: unknown[] = [];
-                const whereClause = buildSecurityWhereClause(filters, values);
-                const result = await query<{
-                    totalCount: number | string;
-                }>(
-                    `SELECT COUNT(*) AS "totalCount"
+            const values: unknown[] = [];
+            const whereClause = buildSecurityWhereClause(filters, values);
+            const result = await query<{
+                totalCount: number | string;
+            }>(
+                `SELECT COUNT(*) AS "totalCount"
                     FROM public.security_parquet s
                     ${whereClause}`,
-                    values,
-                );
+                values,
+            );
 
-                res.json({
-                    totalCount: Number(result.rows[0]?.totalCount ?? 0),
-                });
-            } catch (error) {
-                next(error);
-            }
-        },
-    );
+            res.json({
+                totalCount: Number(result.rows[0]?.totalCount ?? 0),
+            });
+        } catch (error) {
+            next(error);
+        }
+    });
 
     for (const endpoint of endpoints) {
         router.get(`${BASE_SECURITY}/${endpoint}`, async (req, res, next) => {
             try {
                 if (endpoint === 'securityScorecardByRepo') {
-                    const limit = req.query.limit === undefined
-                        ? DEFAULT_PAGE_SIZE
-                        : parseIntegerQueryValue(req.query.limit);
-                    const offset =
-                        req.query.offset === undefined
-                            ? 0
-                            : parseIntegerQueryValue(req.query.offset);
+                    const limit =
+                        req.query.limit === undefined ? DEFAULT_PAGE_SIZE : parseIntegerQueryValue(req.query.limit);
+                    const offset = req.query.offset === undefined ? 0 : parseIntegerQueryValue(req.query.offset);
 
-                    if (
-                        limit === null ||
-                        limit < 1 ||
-                        limit > MAX_PAGE_SIZE ||
-                        offset === null ||
-                        offset < 0
-                    ) {
+                    if (limit === null || limit < 1 || limit > MAX_PAGE_SIZE || offset === null || offset < 0) {
                         res.status(400).json({
                             error: `limit must be between 1 and ${MAX_PAGE_SIZE}; offset must be a non-negative integer`,
                         });
@@ -295,14 +272,9 @@ export function createSecurityRouter(dataSource: AppDataSource) {
                     }
 
                     if (!isPostgresDataSource) {
-                        const filtered = await getFilteredSecurityData(
-                            req.query,
-                        );
+                        const filtered = await getFilteredSecurityData(req.query);
                         res.json({
-                            [endpoint]: filtered.slice(
-                                offset,
-                                offset + limit,
-                            ),
+                            [endpoint]: filtered.slice(offset, offset + limit),
                         });
 
                         return;
@@ -310,10 +282,7 @@ export function createSecurityRouter(dataSource: AppDataSource) {
 
                     const filters = req.query as Record<string, unknown>;
                     const values: unknown[] = [];
-                    const whereClause = buildSecurityWhereClause(
-                        filters,
-                        values,
-                    );
+                    const whereClause = buildSecurityWhereClause(filters, values);
                     const limitPlaceholder = values.push(limit);
                     const offsetPlaceholder = values.push(offset);
 
@@ -328,11 +297,22 @@ export function createSecurityRouter(dataSource: AppDataSource) {
                     );
 
                     res.json({
-                        [endpoint]: result.rows.map((row) =>
-                            mapRowToCamelCase<secrData>(row),
-                        ),
+                        [endpoint]: result.rows.map((row) => mapRowToCamelCase<secrData>(row)),
                     });
                     return;
+                }
+
+                const hasSecurityFilters =
+                    req.query.license !== undefined ||
+                    req.query.repoLicense !== undefined ||
+                    hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS);
+
+                if (isPostgresDataSource && !hasSecurityFilters) {
+                    const snapshot = await getSnapshot<RespSecurity>('api_security');
+                    if (snapshot) {
+                        res.json({ [endpoint]: snapshot[endpoint] });
+                        return;
+                    }
                 }
 
                 const filtered = await getFilteredSecurityData(req.query);
