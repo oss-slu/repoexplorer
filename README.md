@@ -104,8 +104,8 @@ For more information, see the [RepoFinder Documentation](find/README.md).
 RepoExplorer is organized into several components that work together to collect, retrieve, and display open-source data.
 
 - **Data Collection:** RepoFinder supports the discovery, collection, and enrichment of repository data.
-- **Data Storage:** PostgreSQL provides persistent storage for open-source data. Sample JSON files are also available for development and testing.
-- **Backend:** The Express API retrieves and processes data through a shared data source interface.
+- **Data Storage:** PostgreSQL provides persistent storage for open-source data and precomputed dashboard snapshots. Sample JSON files are also available for development and testing.
+- **Backend:** The Express API retrieves and processes data through a shared data source interface. When PostgreSQL is selected, the API uses saved dashboard snapshots for unfiltered requests when available to reduce repeated calculations.
 - **Frontend:** The React application sends requests to the API and displays the returned data through interactive dashboards, charts, tables, and filters.
 - **Deployment:** Docker Compose manages application services, while Nginx serves the production frontend and forwards API requests to the backend.
 
@@ -118,8 +118,11 @@ The API uses the `AppDataSource` interface to support two configurable data sour
 
 The `DATA_SOURCE` environment variable determines which data source the API uses. This allows developers to switch between data sources without changing the frontend or API route logic.
 
-For additional information, see the [Data Source Documentation](docs/dev/DataSourceDocumentation.md).
+When PostgreSQL is selected, aggregated dashboard responses can be stored and retrieved from snapshot tables instead of being recalculated for every unfiltered request. Requests with active filters continue to process data dynamically.
 
+For more information about generating and refreshing aggregated dashboard data, see the [API Database Connection](docs/dev/db.md) and [Developer Setup Scripts](docs/dev/setup_scripts.md).
+
+For additional information, see the [Data Source Documentation](docs/dev/DataSourceDocumentation.md).
 
 For a more detailed explanation of the system architecture, component responsibilities, and data flow, see the [System Overview](docs/dev/system_overview.md) and [System Architecture Diagram](docs/dev/system_architecture_diagram.png).
 
@@ -235,7 +238,7 @@ Additional documentation is available to help developers understand, maintain, a
 | [Original UC OSPO About Document](docs/about.md) | Background and information about the original project |
 | [API Route Reference](docs/dev/api_routes.md) | API endpoints, parameters, and responses |
 | [Database Setup Guide](docs/dev/database.md) | PostgreSQL setup, configuration, and schema |
-| [API Database Connection](docs/dev/db.md) | Backend database connection and connection pool |
+| [API Database Connection](docs/dev/db.md) | Backend database connection, connection pool, and aggregated dashboard snapshots |
 | [Data Source Documentation](docs/dev/DataSourceDocumentation.md) | JSON and PostgreSQL data source implementations |
 | [Layout and Dashboard Integration](docs/dev/layout.md) | Frontend layout and dashboard development |
 | [Adding a New API Route](docs/dev/new_api_route.md) | Instructions for adding API routes |
