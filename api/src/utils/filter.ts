@@ -74,7 +74,7 @@ export function filterData<T extends Record<string, unknown>>(
             }
 
             const minValue = getMinFilterValue(values);
-            const numericRowValue = typeof rowValue === 'string' && rowValue.trim() === '' ? NaN : Number(rowValue);
+            const numericRowValue = typeof rowValue === 'string' && rowValue.trim() === '' ? Number.NaN : Number(rowValue);
 
             return minValue !== null && Number.isFinite(numericRowValue) && numericRowValue >= minValue;
         }),
