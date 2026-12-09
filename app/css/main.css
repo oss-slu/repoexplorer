@@ -267,7 +267,7 @@ h1 {
     margin-bottom: 24px;
 }
 
-.data-table__title{
+.data-table__title {
     text-align: left;
     font-size: 1.17rem;
 }
@@ -276,13 +276,13 @@ h1 {
     margin-bottom: 16px;
 }
 
-.data-table__search-label{
+.data-table__search-label {
     display: block;
     margin-bottom: 4px;
     font-weight: bold;
 }
 
-.data-table__search-input{
+.data-table__search-input {
     padding: 8px;
     width: 100%;
     border-radius: 4px;

@@ -11,7 +11,6 @@ import {
     makeContributorCountDistributionArray,
     makeSustainabilityIndicatorsArray,
 } from '../utils/math';
-import { filterData } from '../utils/filter';
 import { PostgresDataSource } from '../db/dataSource';
 import { getSnapshot, hasActiveFilters } from '../db/snapshots';
 
@@ -47,8 +46,7 @@ export function createSustainabilityRouter(dataSource: AppDataSource) {
                     return;
                 }
             }
-            const data = await dataSource.getRepoData();
-            const filtered = filterData(data, req.query, FILTERABLE_REPO_FIELDS);
+            const filtered = await dataSource.getRepoData(req.query);
             res.json(makeResponse(filtered));
         } catch (error) {
             next(error);
@@ -66,8 +64,7 @@ export function createSustainabilityRouter(dataSource: AppDataSource) {
                         return;
                     }
                 }
-                const data = await dataSource.getRepoData();
-                const filtered = filterData(data, req.query, FILTERABLE_REPO_FIELDS);
+                const filtered = await dataSource.getRepoData(req.query);
                 const value = SUB_ENDPOINTS[endpoint](filtered);
                 res.json({ [endpoint]: value });
             } catch (error) {

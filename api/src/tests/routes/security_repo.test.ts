@@ -80,6 +80,23 @@ describe('GET /security/securityScorecardByRepo pagination', () => {
         );
     });
 
+    it.each([
+        { path: '/security/securityScorecardByRepo', params: ['biohub', 500, 0] },
+        { path: '/security/securityScorecardByRepo/count', params: ['biohub'] },
+    ])('applies repo filters on $path when the scorecard license filter is All', async ({ path, params }) => {
+        queryMock.mockResolvedValue({ rows: [{ totalCount: '0' }] });
+
+        const response = await request(createPostgresApp()).get(path).query({ license: 'All', university: 'Biohub' });
+
+        expect(response.status).toBe(200);
+        const [sql, values] = queryMock.mock.calls[0];
+        expect(sql).toMatch(
+            /EXISTS[\s\S]*FROM public\.repositories_parquet r[\s\S]*LOWER\(r\.university::text\) IN \(\$1\)/,
+        );
+        expect(sql).not.toMatch(/s\.license/);
+        expect(values).toEqual(params);
+    });
+
     it.each([{ limit: '0' }, { limit: '1001' }, { limit: '1.5' }, { offset: '-1' }])(
         'rejects invalid pagination parameters: %o',
         async (params) => {

@@ -29,7 +29,7 @@ describe('GET /overview/repositories', () => {
         expect(response.body).toEqual({ totalCount: 129101 });
         expect(queryMock).toHaveBeenCalledWith(
             expect.stringMatching(
-                /SELECT COUNT\(\*\) AS "totalCount"[\s\S]*FROM public\.repositories_parquet[\s\S]*WHERE LOWER\(university\) IN \(\$1\)/,
+                /SELECT COUNT\(\*\) AS "totalCount"[\s\S]*FROM public\.repositories_parquet[\s\S]*WHERE LOWER\(university::text\) IN \(\$1\)/,
             ),
             ['saint louis university'],
         );

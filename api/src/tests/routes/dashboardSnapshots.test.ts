@@ -55,6 +55,22 @@ describe('dashboard snapshot routes', () => {
         expect(queryMock).toHaveBeenCalledWith(`SELECT data FROM public.${table} WHERE id = 1`);
     });
 
+    it.each([
+        { table: 'api_overview', root: '/overview', query: { university: 'All', stargazersCount: '0' } },
+        { table: 'api_impact', root: '/impact', query: { language: '' } },
+        { table: 'api_security', root: '/security', query: { license: 'All' } },
+        { table: 'api_organizations', root: '/organization', query: { university: 'All' } },
+    ])('serves the $table snapshot when filter values mean "no filter": $query', async ({ table, root, query }) => {
+        queryMock.mockResolvedValue({ rows: [{ data: { marker: 'from snapshot' } }] });
+
+        const response = await request(createPostgresApp()).get(root).query(query);
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({ marker: 'from snapshot' });
+        expect(queryMock).toHaveBeenCalledTimes(1);
+        expect(queryMock).toHaveBeenCalledWith(`SELECT data FROM public.${table} WHERE id = 1`);
+    });
+
     it.each(filteredRoutes)('skips snapshot reads for filtered requests to $root', async ({ root, query }) => {
         queryMock.mockResolvedValue({ rows: [] });
 
@@ -63,6 +79,65 @@ describe('dashboard snapshot routes', () => {
         expect(response.status).toBe(200);
         expect(queryMock).toHaveBeenCalled();
         expect(queryMock.mock.calls.some(([sql]) => sql.includes('public.api_'))).toBe(false);
+    });
+
+    it('filters repo rows in Postgres for filtered dashboard requests', async () => {
+        queryMock.mockResolvedValue({ rows: [] });
+
+        const response = await request(createPostgresApp()).get('/overview/licenseDistribution').query({
+            university: 'Biohub',
+        });
+
+        expect(response.status).toBe(200);
+        expect(queryMock).toHaveBeenCalledTimes(1);
+        const [sql, params] = queryMock.mock.calls[0];
+        expect(sql).toMatch(/FROM repositories_parquet[\s\S]*LOWER\(university::text\) IN \(\$1\)/);
+        expect(params).toEqual(['biohub']);
+    });
+
+    it('filters security rows in Postgres without loading the repositories table', async () => {
+        queryMock.mockResolvedValue({ rows: [] });
+
+        const response = await request(createPostgresApp()).get('/security/avgScorePerMetric').query({
+            university: 'Biohub',
+        });
+
+        expect(response.status).toBe(200);
+        expect(queryMock).toHaveBeenCalledTimes(1);
+        const [sql, params] = queryMock.mock.calls[0];
+        expect(sql).toMatch(
+            /FROM public\.security_parquet s[\s\S]*EXISTS[\s\S]*LOWER\(r\.university::text\) IN \(\$1\)/,
+        );
+        expect(params).toEqual(['biohub']);
+    });
+
+    it('applies repo filters to security rows when the security license filter is All', async () => {
+        queryMock.mockResolvedValue({ rows: [] });
+
+        const response = await request(createPostgresApp())
+            .get('/security/avgScorePerMetric')
+            .query({ license: 'All', university: 'Biohub' });
+
+        expect(response.status).toBe(200);
+        const [sql, params] = queryMock.mock.calls[0];
+        expect(sql).toMatch(/EXISTS[\s\S]*LOWER\(r\.university::text\) IN \(\$1\)/);
+        expect(sql).not.toMatch(/s\.license/);
+        expect(params).toEqual(['biohub']);
+    });
+
+    it('filters organization dashboard data in Postgres for filtered requests', async () => {
+        queryMock.mockResolvedValue({ rows: [] });
+
+        const response = await request(createPostgresApp()).get('/organization/totalOrganizations').query({
+            university: 'Biohub',
+        });
+
+        expect(response.status).toBe(200);
+        expect(queryMock).toHaveBeenCalledTimes(1);
+        expect(queryMock).toHaveBeenCalledWith(
+            'SELECT * FROM organizations_parquet WHERE LOWER(university::text) IN ($1)',
+            ['biohub'],
+        );
     });
 
     it('calculates the response from raw data when the snapshot is missing', async () => {
@@ -85,9 +160,7 @@ describe('dashboard snapshot routes', () => {
         expect(response.status).toBe(200);
         expect(response.body).toEqual([{ id: 123 }]);
         expect(queryMock).toHaveBeenCalledTimes(1);
-        expect(queryMock.mock.calls[0][0]).toMatch(
-            /FROM public\.repositories_parquet[\s\S]*LIMIT \$1 OFFSET \$2/,
-        );
+        expect(queryMock.mock.calls[0][0]).toMatch(/FROM public\.repositories_parquet[\s\S]*LIMIT \$1 OFFSET \$2/);
         expect(queryMock.mock.calls[0][1]).toEqual([2, 1]);
     });
 });

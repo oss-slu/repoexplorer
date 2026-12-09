@@ -1,4 +1,4 @@
-name: frontend tests
+name: frontend and backend tests
 on: [push, pull_request]
 
 jobs:
@@ -16,4 +16,7 @@ jobs:
                 node-version: 24
 
             - name: run frontend tests
-              run: cd app && npm ci && npm run test
+              run: cd app && npm ci && npm test
+
+            - name: run backend tests
+              run: cd api && npm ci && npm run test

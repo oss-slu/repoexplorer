@@ -4,7 +4,6 @@ import type { RespImpact } from '../types/routes';
 import type { repoData } from '../types/appData';
 import type { AppDataSource } from '../types/AppDataSource';
 import { getSum, makeNumericDistributionArray, makeImpactIndicatorsArray } from '../utils/math';
-import { filterData } from '../utils/filter';
 import { PostgresDataSource } from '../db/dataSource';
 import { getSnapshot, hasActiveFilters } from '../db/snapshots';
 
@@ -43,8 +42,7 @@ export function createImpactRouter(dataSource: AppDataSource) {
                     return;
                 }
             }
-            const data = await dataSource.getRepoData();
-            const filtered = filterData(data, req.query, FILTERABLE_REPO_FIELDS);
+            const filtered = await dataSource.getRepoData(req.query);
             res.json(makeResponse(filtered));
         } catch (error) {
             next(error);
@@ -62,8 +60,7 @@ export function createImpactRouter(dataSource: AppDataSource) {
                         return;
                     }
                 }
-                const data = await dataSource.getRepoData();
-                const filtered = filterData(data, req.query, FILTERABLE_REPO_FIELDS);
+                const filtered = await dataSource.getRepoData(req.query);
                 const value = SUB_ENDPOINTS[endpoint](filtered);
                 res.json({ [endpoint]: value });
             } catch (error) {
