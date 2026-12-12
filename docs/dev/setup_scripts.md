@@ -23,3 +23,30 @@
     cd api
     npx tsx src/scripts/parqToObjs.ts
     ```
+
+- ### Import parquet data into PostgreSQL
+    - */api/src/scripts/insertParquet.ts*
+    - Imports repository, security, and organization data into the PostgreSQL parquet tables.
+    - Supports the `--sample` flag to import a smaller dataset for local development and testing.
+    - Make sure the PostgreSQL database is running before executing this script.
+
+- ### Refresh aggregated dashboard data
+    - */api/src/scripts/refreshAggregatedData.ts*
+    - Generates and saves aggregated dashboard data in PostgreSQL so that the API does not need to recalculate it for every unfiltered request.
+    - Updates the following snapshot table:
+        - `api_snapshots` (`overview`, `impact`, `sustainability`, `security`, `organizations`)
+    - Make sure the PostgreSQL database is running, the snapshot table exist, and the parquet data has been imported before running this script.
+    ```bash
+    # (from project root)
+    (
+      set -a
+      source .env
+      set +a
+      export PGHOST=127.0.0.1
+      cd api
+      npx jiti src/scripts/refreshAggregatedData.ts
+    )
+    ```
+    - Run this script after importing new parquet data or updating the underlying data to keep the saved snapshots up to date.
+    - Unfiltered API requests use the saved snapshots, while requests with active filters continue to calculate aggregated data dynamically.
+    - See [Database Setup](database.md) for information on creating the snapshot table.

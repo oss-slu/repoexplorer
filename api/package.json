@@ -6,6 +6,7 @@
     "scripts": {
         "build": "tsup src/main.ts --format esm --target node20 --out-dir dist",
         "test": "node --experimental-vm-modules node_modules/.bin/jest",
+        "test:db": "RUN_DB_TESTS=1 node --env-file-if-exists=../.env --max-old-space-size=4096 --experimental-vm-modules node_modules/.bin/jest src/tests/integration",
         "lint": "eslint .",
         "fmt": "prettier --write **/*.{ts,js,json}"
     },

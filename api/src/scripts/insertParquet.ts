@@ -18,15 +18,22 @@ const isSample = values.sample;
 const SAMPLE_SECURITY_LIMIT = 100;
 const SAMPLE_EXTRA_REPO_LIMIT = 100;
 const SAMPLE_REPO_ORGS = [
-    'UC-OSPO-Network', 'oss-slu', 'uccross', 'sluseallab', 
-    'SLURM-CLI-API-Proxy', 'Fossil-Free-UC-Santa-Cruz', 
-    'OSS-PREY', 'Saint-Louis-University', 'UAVLab-SLU', 'slu-dss'
+    'UC-OSPO-Network',
+    'oss-slu',
+    'uccross',
+    'sluseallab',
+    'SLURM-CLI-API-Proxy',
+    'Fossil-Free-UC-Santa-Cruz',
+    'OSS-PREY',
+    'Saint-Louis-University',
+    'UAVLab-SLU',
+    'slu-dss',
 ];
 
 async function insertRepositories(data: repoData[]) {
     console.log(`Inserting ${data.length} rows into repositories_parquet...`);
-    const sanitize = (val: any) => typeof val === 'string' ? val.replace(/\0/g, '') : val;
-    
+    const sanitize = (val: any) => (typeof val === 'string' ? val.replace(/\0/g, '') : val);
+
     for (const repo of data) {
         const text = `
             INSERT INTO public.repositories_parquet (
@@ -43,18 +50,45 @@ async function insertRepositories(data: repoData[]) {
             ) ON CONFLICT (id, university) DO NOTHING;
         `;
         const values = [
-            repo.university, repo.id, repo.fullName, repo.owner, repo.license, repo.language, repo.htmlUrl, sanitize(repo.description),
-            repo.fork ? 1 : 0, repo.createdAt, repo.updatedAt, repo.pushedAt, repo.homepage, repo.size, repo.stargazersCount,
-            sanitize(repo.readme), repo.watchersCount, repo.forksCount, repo.openIssuesCount, repo.watchers, repo.organization,
-            repo.releaseDownloads ?? 0, sanitize(typeof repo.contributors === 'string' ? repo.contributors : JSON.stringify(repo.contributors)), 
-            repo.contributorCount ?? 0, repo.busFactor ?? 0, repo.codeOfConductFile, repo.contributing, repo.securityPolicy, 
-            repo.issueTemplates, repo.pullRequestTemplate, repo.subscribersCount ?? 0, repo.affiliationPredictionGpt5Mini, repo.typePredictionGpt5Mini
+            repo.university,
+            repo.id,
+            repo.fullName,
+            repo.owner,
+            repo.license,
+            repo.language,
+            repo.htmlUrl,
+            sanitize(repo.description),
+            repo.fork ? 1 : 0,
+            repo.createdAt,
+            repo.updatedAt,
+            repo.pushedAt,
+            repo.homepage,
+            repo.size,
+            repo.stargazersCount,
+            sanitize(repo.readme),
+            repo.watchersCount,
+            repo.forksCount,
+            repo.openIssuesCount,
+            repo.watchers,
+            repo.organization,
+            repo.releaseDownloads ?? 0,
+            sanitize(typeof repo.contributors === 'string' ? repo.contributors : JSON.stringify(repo.contributors)),
+            repo.contributorCount ?? 0,
+            repo.busFactor ?? 0,
+            repo.codeOfConductFile,
+            repo.contributing,
+            repo.securityPolicy,
+            repo.issueTemplates,
+            repo.pullRequestTemplate,
+            repo.subscribersCount ?? 0,
+            repo.affiliationPredictionGpt5Mini,
+            repo.typePredictionGpt5Mini,
         ];
         await query(text, values);
     }
 }
 
-async function insertOrganizations(data: any[]) { 
+async function insertOrganizations(data: any[]) {
     console.log(`Inserting ${data.length} rows into organizations_parquet...`);
     for (const org of data) {
         const text = `
@@ -65,8 +99,17 @@ async function insertOrganizations(data: any[]) {
             ON CONFLICT (login, university) DO NOTHING;
         `;
         const values = [
-            org.login, org.name, org.description, org.location, org.company, org.email, org.url,
-            org.createdAt, org.updatedAt, org.university, org.affiliationPredictionOrgs
+            org.login,
+            org.name,
+            org.description,
+            org.location,
+            org.company,
+            org.email,
+            org.url,
+            org.createdAt,
+            org.updatedAt,
+            org.university,
+            org.affiliationPredictionOrgs,
         ];
         await query(text, values);
     }
@@ -86,10 +129,26 @@ async function insertSecurity(data: secrData[]) {
             ) ON CONFLICT (html_url) DO NOTHING;
         `;
         const values = [
-            sec.htmlUrl, sec.binaryArtifacts, sec.branchProtection, sec.ciTests, sec.ciiBestPractices,
-            sec.codeReview, sec.contributors, sec.dangerousWorkflow, sec.dependencyUpdateTool, sec.fuzzing,
-            sec.license, sec.maintained, sec.packaging, sec.pinnedDependencies, sec.sast, sec.securityPolicy,
-            sec.signedReleases, sec.tokenPermissions, sec.vulnerabilities, sec.totalScore
+            sec.htmlUrl,
+            sec.binaryArtifacts,
+            sec.branchProtection,
+            sec.ciTests,
+            sec.ciiBestPractices,
+            sec.codeReview,
+            sec.contributors,
+            sec.dangerousWorkflow,
+            sec.dependencyUpdateTool,
+            sec.fuzzing,
+            sec.license,
+            sec.maintained,
+            sec.packaging,
+            sec.pinnedDependencies,
+            sec.sast,
+            sec.securityPolicy,
+            sec.signedReleases,
+            sec.tokenPermissions,
+            sec.vulnerabilities,
+            sec.totalScore,
         ];
         await query(text, values);
     }
@@ -99,34 +158,40 @@ async function main() {
     try {
         console.log(`Starting Parquet to Postgres migration. Sample mode: ${isSample}`);
 
-        let repoObjs = await parquetToObjects(
-            (await readParquetFile(await findRecentParquetInDir('REPO'))) || (await getParquet('REPO'))
-        ) as repoData[];
-        
+        let repoObjs = (await parquetToObjects(
+            (await readParquetFile(await findRecentParquetInDir('REPO'))) || (await getParquet('REPO')),
+        )) as repoData[];
+
         let securityUrls = new Set<string>();
-        
+
         if (isSample) {
-            const secrTemp = await parquetToObjects(
-                (await readParquetFile(await findRecentParquetInDir('SECR'))) || (await getParquet('SECR'))
-            ) as secrData[];
+            const secrTemp = (await parquetToObjects(
+                (await readParquetFile(await findRecentParquetInDir('SECR'))) || (await getParquet('SECR')),
+            )) as secrData[];
             securityUrls = new Set(secrTemp.map((row) => row.htmlUrl));
-            
+
             repoObjs = [
                 ...repoObjs.filter((r) => SAMPLE_REPO_ORGS.includes(r.owner)),
                 ...Array.from(
                     new Map(
-                        repoObjs.filter(r => !SAMPLE_REPO_ORGS.includes(r.owner) && r.htmlUrl !== null && securityUrls.has(r.htmlUrl))
-                                .map(r => [r.htmlUrl, r] as const)
-                    ).values()
-                ).slice(0, SAMPLE_EXTRA_REPO_LIMIT)
+                        repoObjs
+                            .filter(
+                                (r) =>
+                                    !SAMPLE_REPO_ORGS.includes(r.owner) &&
+                                    r.htmlUrl !== null &&
+                                    securityUrls.has(r.htmlUrl),
+                            )
+                            .map((r) => [r.htmlUrl, r] as const),
+                    ).values(),
+                ).slice(0, SAMPLE_EXTRA_REPO_LIMIT),
             ];
         }
         await insertRepositories(repoObjs);
 
-        let secrObjs = await parquetToObjects(
-            (await readParquetFile(await findRecentParquetInDir('SECR'))) || (await getParquet('SECR'))
-        ) as secrData[];
-        
+        let secrObjs = (await parquetToObjects(
+            (await readParquetFile(await findRecentParquetInDir('SECR'))) || (await getParquet('SECR')),
+        )) as secrData[];
+
         if (isSample) {
             const repoUrls = new Set(repoObjs.map((repo) => repo.htmlUrl));
             secrObjs = secrObjs.filter((sec) => repoUrls.has(sec.htmlUrl)).slice(0, SAMPLE_SECURITY_LIMIT);
@@ -134,9 +199,9 @@ async function main() {
         await insertSecurity(secrObjs);
 
         let orgObjs = await parquetToObjects(
-            (await readParquetFile(await findRecentParquetInDir('ORGS'))) || (await getParquet('ORGS'))
+            (await readParquetFile(await findRecentParquetInDir('ORGS'))) || (await getParquet('ORGS')),
         );
-        
+
         if (isSample) {
             orgObjs = orgObjs.slice(0, 100);
         }

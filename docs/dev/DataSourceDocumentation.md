@@ -18,19 +18,21 @@ All three methods return the same data types regardless of which data source is 
 
 ### JsonDataSource
 
-`JsonDataSource.ts` retrieves repository, security, and organization data from the sample JSON files.
+The `JsonDataSource` class in `api/src/db/dataSource.ts` retrieves repository, security, and organization data from the sample JSON files.
 
 This is the default data source and does not require a PostgreSQL connection.
 
 ### PostgresDataSource
 
-`PostgresDataSource.ts` retrieves data from the PostgreSQL database using the following tables:
+The `PostgresDataSource` class in `api/src/db/dataSource.ts` retrieves data from the PostgreSQL database using the following tables:
 
 - `repositories_parquet` - Repository data
 - `security_parquet` - Security data
 - `organizations_parquet` - Organization data
 
 The implementation converts PostgreSQL column names from snake_case to camelCase to match the API's existing data types. Numeric values are also converted where applicable.
+
+When retrieving repository data, `PostgresDataSource` includes repositories owned by `oss-slu` and `UC_OSPO_Network`, along with up to 10,000 additional repositories ordered by star count. Security and organization data are retrieved from their corresponding tables without this limit.
 
 ## Selecting a Data Source
 
@@ -73,6 +75,20 @@ The following API routes use the selected data source:
 - `/organization/organizations`
 
 These routes work with either JSON or PostgreSQL without requiring changes to their data-processing logic.
+
+## Aggregated Dashboard Data
+
+When PostgreSQL is selected as the data source, the API can retrieve precomputed dashboard responses from the following snapshot table:
+
+- `api_snapshots` (stores one row per dashboard: `overview`, `impact`, `sustainability`, `security`, `organizations`)
+
+Unfiltered dashboard requests use the saved snapshots when available. Requests with active filters continue to retrieve and process the underlying data dynamically.
+
+If a snapshot table exists but does not contain a saved response, the API calculates the response dynamically. The JSON data source continues to work without using the snapshot table.
+
+The snapshots are generated using the `refreshAggregatedData.ts` script and should be refreshed whenever the underlying data or aggregation logic changes.
+
+For more information, see the [API Database Connection](db.md) and [Developer Setup Scripts](setup_scripts.md).
 
 ## Testing
 

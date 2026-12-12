@@ -4,6 +4,11 @@ import type { chartProps } from '../../types/charts';
 import { formatLabel } from '../../utils/formatLabel';
 
 const REPO_PAGE_SIZE = 500;
+const PAGINATED_ENDPOINTS = new Set([
+    'overview/repositories',
+    'security/securityScorecardByRepo',
+    'organization/organizations',
+]);
 
 export default function DataTable({
     title,
@@ -40,9 +45,8 @@ export default function DataTable({
 
     const tableContainerRef = useRef<HTMLDivElement>(null);
     const loadingMoreRef = useRef(false);
-    const isRepoBrowse = endpoint === 'overview/repositories';
-    const isSecurityScorecard = endpoint === 'security/securityScorecardByRepo';
-    const isPaginatedTable = isRepoBrowse || isSecurityScorecard;
+    // Endpoints that support limit/offset paging plus a sibling /count endpoint
+    const isPaginatedTable = PAGINATED_ENDPOINTS.has(endpoint ?? '');
 
     const COLUMN_WIDTHS: Record<string, string> = {
         name: '180px',

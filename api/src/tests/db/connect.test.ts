@@ -1,21 +1,15 @@
 import { jest } from '@jest/globals';
 import type { QueryResult, QueryResultRow } from 'pg';
 
-type poolQueryFn = (
-    text: string,
-    params?: unknown[],
-) => Promise<QueryResult<QueryResultRow>>;
+type poolQueryFn = (text: string, params?: unknown[]) => Promise<QueryResult<QueryResultRow>>;
 
 const poolQuery = jest.fn<poolQueryFn>();
 const poolEnd = jest.fn<() => Promise<void>>();
-const poolOn =
-    jest.fn<(event: string, handler: (err: Error) => void) => void>();
+const poolOn = jest.fn<(event: string, handler: (err: Error) => void) => void>();
 
 const poolInstance = { query: poolQuery, end: poolEnd, on: poolOn };
 
-const PoolCtor = jest.fn<(config?: unknown) => typeof poolInstance>(
-    () => poolInstance,
-);
+const PoolCtor = jest.fn<(config?: unknown) => typeof poolInstance>(() => poolInstance);
 
 const setTypeParser = jest.fn();
 
@@ -77,16 +71,11 @@ describe('db/connect', () => {
         });
 
         it('logs an idle client error rather than letting it crash the process', () => {
-            const consoleError = jest
-                .spyOn(console, 'error')
-                .mockImplementation(() => {});
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
             const err = new Error('Connection terminated unexpectedly');
 
             expect(() => errorHandler(err)).not.toThrow();
-            expect(consoleError).toHaveBeenCalledWith(
-                'Unexpected PG pool error',
-                err,
-            );
+            expect(consoleError).toHaveBeenCalledWith('Unexpected PG pool error', err);
 
             consoleError.mockRestore();
         });
@@ -98,10 +87,7 @@ describe('db/connect', () => {
 
             await query('select * from acs_tables');
 
-            expect(poolQuery).toHaveBeenCalledWith(
-                'select * from acs_tables',
-                undefined,
-            );
+            expect(poolQuery).toHaveBeenCalledWith('select * from acs_tables', undefined);
         });
 
         it('passes values as parameters so they are never interpolated into sql', async () => {
@@ -109,19 +95,14 @@ describe('db/connect', () => {
 
             await query('select * from acs_tables where id = $1', [42]);
 
-            expect(poolQuery).toHaveBeenCalledWith(
-                'select * from acs_tables where id = $1',
-                [42],
-            );
+            expect(poolQuery).toHaveBeenCalledWith('select * from acs_tables where id = $1', [42]);
         });
 
         it('returns the pool result unchanged', async () => {
             const result = queryResult([{ id: 1 }]);
             poolQuery.mockResolvedValue(result);
 
-            await expect(query('select id from acs_tables')).resolves.toBe(
-                result,
-            );
+            await expect(query('select id from acs_tables')).resolves.toBe(result);
         });
 
         it('reuses the one pool across calls', async () => {
@@ -135,23 +116,15 @@ describe('db/connect', () => {
         });
 
         it('propagates a failed query to the caller', async () => {
-            poolQuery.mockRejectedValue(
-                new Error('relation "missing" does not exist'),
-            );
+            poolQuery.mockRejectedValue(new Error('relation "missing" does not exist'));
 
-            await expect(query('select * from missing')).rejects.toThrow(
-                'relation "missing" does not exist',
-            );
+            await expect(query('select * from missing')).rejects.toThrow('relation "missing" does not exist');
         });
 
         it('propagates a statement cancelled by the server timeout', async () => {
-            poolQuery.mockRejectedValue(
-                new Error('canceling statement due to statement timeout'),
-            );
+            poolQuery.mockRejectedValue(new Error('canceling statement due to statement timeout'));
 
-            await expect(query('select * from acs_data')).rejects.toThrow(
-                'statement timeout',
-            );
+            await expect(query('select * from acs_data')).rejects.toThrow('statement timeout');
         });
     });
 
@@ -164,17 +137,13 @@ describe('db/connect', () => {
         });
 
         it('rejects when the database refuses the connection', async () => {
-            poolQuery.mockRejectedValue(
-                new Error('connect ECONNREFUSED 127.0.0.1:5432'),
-            );
+            poolQuery.mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:5432'));
 
             await expect(connectDB()).rejects.toThrow('ECONNREFUSED');
         });
 
         it('rejects when no connection is available before the timeout', async () => {
-            poolQuery.mockRejectedValue(
-                new Error('timeout exceeded when trying to connect'),
-            );
+            poolQuery.mockRejectedValue(new Error('timeout exceeded when trying to connect'));
 
             await expect(connectDB()).rejects.toThrow('timeout exceeded');
         });
@@ -189,9 +158,7 @@ describe('db/connect', () => {
         });
 
         it('propagates a failure during shutdown', async () => {
-            poolEnd.mockRejectedValue(
-                new Error('Called end on pool more than once'),
-            );
+            poolEnd.mockRejectedValue(new Error('Called end on pool more than once'));
 
             await expect(closeDB()).rejects.toThrow('more than once');
         });

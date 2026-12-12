@@ -14,81 +14,10 @@ import {
     makeFieldDistributionByArray,
     makeFieldsNotNullArray,
 } from '../utils/math';
-import { filterData } from '../utils/filter';
-
-const DEFAULT_PAGE_SIZE = 500;
-const MAX_PAGE_SIZE = 1000;
-
-const REPO_FILTER_COLUMNS: Partial<Record<keyof repoData, string>> = {
-    university: 'university',
-    language: 'language',
-    license: 'license',
-    typePredictionGpt5Mini: 'type_prediction_gpt5_mini',
-    affiliationPredictionGpt5Mini: 'affiliation_prediction_gpt5_mini',
-    stargazersCount: 'stargazers_count',
-    forksCount: 'forks_count',
-    releaseDownloads: 'release_downloads',
-};
-
-function parseIntegerQueryValue(value: unknown): number | null {
-    if (typeof value !== 'string' || value.trim() === '') {
-        return null;
-    }
-
-    const parsed = Number(value);
-    return Number.isSafeInteger(parsed) ? parsed : null;
-}
-
-function buildRepoFilterClauses(
-    filters: Record<string, unknown>,
-    values: unknown[],
-): string[] {
-    const clauses: string[] = [];
-
-    for (const [fieldName, mode] of Object.entries(FILTERABLE_REPO_FIELDS)) {
-        const field = fieldName as keyof repoData;
-        const column = REPO_FILTER_COLUMNS[field];
-        const raw = filters[fieldName];
-
-        if (raw === undefined || !column) {
-            continue;
-        }
-
-        const rawValues = Array.isArray(raw) ? raw : [raw];
-        const filterValues = rawValues
-            .filter(
-                (value): value is string | number =>
-                    typeof value === 'string' || typeof value === 'number',
-            )
-            .map(String);
-
-        if (filterValues.length === 0) {
-            clauses.push('FALSE');
-            continue;
-        }
-
-        if (mode === 'exact') {
-            const placeholders = filterValues.map((value) => {
-                values.push(value.toLowerCase());
-                return `$${values.length}`;
-            });
-
-            clauses.push(`LOWER(${column}) IN (${placeholders.join(', ')})`);
-        } else if (mode === 'min') {
-            const minValue = Number(filterValues[0]);
-
-            if (!Number.isFinite(minValue)) {
-                clauses.push('FALSE');
-                continue;
-            }
-
-            values.push(minValue);
-            clauses.push(`${column} >= $${values.length}`);
-        }
-    }
-
-    return clauses;
-}
+import { PostgresDataSource } from '../db/dataSource';
+import { getSnapshot, hasActiveFilters } from '../db/snapshots';
+import { PAGINATION_ERROR, parsePagination } from '../utils/pagination';
+import { buildRepoFilterClauses } from '../db/sqlFilters';
 
 // Create endpoint map: the string is the /destination and the function call gets the appropriate data
 const SUB_ENDPOINTS = {
@@ -120,17 +49,24 @@ const SUB_ENDPOINTS = {
 
 const endpoints = Object.keys(SUB_ENDPOINTS) as (keyof RespOverview)[];
 
-function makeResponse(rows: repoData[]): RespOverview {
+export function makeResponse(rows: repoData[]): RespOverview {
     return Object.fromEntries(endpoints.map((endpoint) => [endpoint, SUB_ENDPOINTS[endpoint](rows)])) as RespOverview;
 }
 
 export function createOverviewRouter(dataSource: AppDataSource) {
     const router = Router();
+    const isPostgres = dataSource instanceof PostgresDataSource;
 
     router.get(BASE_OVERVIEW, async (req, res, next) => {
         try {
-            const data = await dataSource.getRepoData();
-            const filtered = filterData(data, req.query, FILTERABLE_REPO_FIELDS);
+            if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
+                const snapshot = await getSnapshot<RespOverview>('overview');
+                if (snapshot) {
+                    res.json(snapshot);
+                    return;
+                }
+            }
+            const filtered = await dataSource.getRepoData(req.query);
             res.json(makeResponse(filtered));
         } catch (error) {
             next(error);
@@ -140,8 +76,14 @@ export function createOverviewRouter(dataSource: AppDataSource) {
     for (const endpoint of endpoints) {
         router.get(`${BASE_OVERVIEW}/${endpoint}`, async (req, res, next) => {
             try {
-                const data = await dataSource.getRepoData();
-                const filtered = filterData(data, req.query, FILTERABLE_REPO_FIELDS);
+                if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
+                    const snapshot = await getSnapshot<RespOverview>('overview');
+                    if (snapshot) {
+                        res.json({ [endpoint]: snapshot[endpoint] });
+                        return;
+                    }
+                }
+                const filtered = await dataSource.getRepoData(req.query);
                 const value = SUB_ENDPOINTS[endpoint](filtered);
                 res.json({ [endpoint]: value });
             } catch (error) {
@@ -150,66 +92,42 @@ export function createOverviewRouter(dataSource: AppDataSource) {
         });
     }
 
-router.get(`${BASE_OVERVIEW}/repositories/count`, async (req, res, next) => {
-    try {
-        const values: unknown[] = [];
-        const filters = buildRepoFilterClauses(
-            req.query as Record<string, unknown>,
-            values,
-        );
-        const whereClause = filters.length
-            ? `WHERE ${filters.join(' AND ')}`
-            : '';
+    router.get(`${BASE_OVERVIEW}/repositories/count`, async (req, res, next) => {
+        try {
+            const values: unknown[] = [];
+            const filters = buildRepoFilterClauses(req.query as Record<string, unknown>, values);
+            const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
 
-        const { rows } = await query<{ totalCount: number | string }>(
-            `SELECT COUNT(*) AS "totalCount"
+            const { rows } = await query<{ totalCount: number | string }>(
+                `SELECT COUNT(*) AS "totalCount"
             FROM public.repositories_parquet
             ${whereClause}`,
-            values,
-        );
+                values,
+            );
 
-        res.json({ totalCount: Number(rows[0]?.totalCount ?? 0) });
-    } catch (error) {
-        next(error);
-    }
-});
+            res.json({ totalCount: Number(rows[0]?.totalCount ?? 0) });
+        } catch (error) {
+            next(error);
+        }
+    });
 
-router.get(`${BASE_OVERVIEW}/repositories`, async (req, res, next) => {
-    const limit = 
-        req.query.limit === undefined
-        ? DEFAULT_PAGE_SIZE
-        : parseIntegerQueryValue(req.query.limit);
-    const offset = 
-        req.query.offset === undefined
-        ? 0
-        : parseIntegerQueryValue(req.query.offset);
+    router.get(`${BASE_OVERVIEW}/repositories`, async (req, res, next) => {
+        const pagination = parsePagination(req.query);
 
-    if (
-        limit === null ||
-        limit < 1 ||
-        limit > MAX_PAGE_SIZE ||
-        offset === null ||
-        offset < 0
-    ) {
-        res.status(400).json({
-            error: `limit must be between 1 and ${MAX_PAGE_SIZE}; offset must be a non-negative integer`,
-        });
-        return;
-    }
-    try {
-        const values: unknown[] = [];
-        const filters = buildRepoFilterClauses(
-            req.query as Record<string, unknown>,
-            values,
-        );
-        const limitPlaceholder = values.push(limit);
-        const offsetPlaceholder = values.push(offset);
-        const whereClause = filters.length
-            ? `WHERE ${filters.join(' AND ')}`
-            : '';
+        if (!pagination) {
+            res.status(400).json({ error: PAGINATION_ERROR });
+            return;
+        }
+        const { limit, offset } = pagination;
+        try {
+            const values: unknown[] = [];
+            const filters = buildRepoFilterClauses(req.query as Record<string, unknown>, values);
+            const limitPlaceholder = values.push(limit);
+            const offsetPlaceholder = values.push(offset);
+            const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
 
-        const { rows } = await query(
-            `SELECT
+            const { rows } = await query(
+                `SELECT
                 university,
                 id,
                 full_name AS "fullName",
@@ -247,13 +165,13 @@ router.get(`${BASE_OVERVIEW}/repositories`, async (req, res, next) => {
             FROM public.repositories_parquet
             ${whereClause}
             ORDER BY university, id
-            LIMIT $${limitPlaceholder} OFFSET $${offsetPlaceholder}`, 
-            values,
-        );
-        res.json(rows);
-    } catch (error) {
-        next(error);
-    }
-    },);
+            LIMIT $${limitPlaceholder} OFFSET $${offsetPlaceholder}`,
+                values,
+            );
+            res.json(rows);
+        } catch (error) {
+            next(error);
+        }
+    });
     return router;
 }
