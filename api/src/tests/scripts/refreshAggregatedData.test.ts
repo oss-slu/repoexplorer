@@ -79,12 +79,12 @@ describe('refreshAggregatedData script', () => {
         await import('../../scripts/refreshAggregatedData');
         await refreshFinished;
 
-        const expectedTables = [
-            'api_overview',
-            'api_impact',
-            'api_sustainability',
-            'api_security',
-            'api_organizations',
+        const expectedDashboards = [
+            'overview',
+            'impact',
+            'sustainability',
+            'security',
+            'organizations',
         ];
 
         expect(connectDBMock).toHaveBeenCalledTimes(1);
@@ -101,17 +101,18 @@ describe('refreshAggregatedData script', () => {
         expect(makeOrganizationResponseMock).toHaveBeenCalledWith(organizationRows);
 
         const calls = queryMock.mock.calls;
-        expect(calls).toHaveLength(expectedTables.length);
-
-        const insertedTables = calls.map(([sql]) => sql.match(/INSERT INTO public\.(api_[a-z_]+)/)?.[1]);
-        expect(insertedTables).toEqual(expectedTables);
+        expect(calls).toHaveLength(expectedDashboards.length);
 
         for (const [sql] of calls) {
-            expect(sql).toMatch(/VALUES \(1, \$1::jsonb, NOW\(\)\)/);
-            expect(sql).toMatch(/ON CONFLICT \(id\) DO UPDATE/);
+            expect(sql).toMatch(/INSERT INTO public\.api_snapshots \(dashboard, data, updated_at\)/);
+            expect(sql).toMatch(/VALUES \(\$1, \$2::jsonb, NOW\(\)\)/);
+            expect(sql).toMatch(/ON CONFLICT \(dashboard\) DO UPDATE/);
         }
 
-        const insertedJson = calls.map(([, params]) => params?.[0]);
+        const insertedDashboards = calls.map(([, params]) => params?.[0]);
+        expect(insertedDashboards).toEqual(expectedDashboards);
+
+        const insertedJson = calls.map(([, params]) => params?.[1]);
         expect(insertedJson).toEqual(
             [
                 overviewSnapshot,

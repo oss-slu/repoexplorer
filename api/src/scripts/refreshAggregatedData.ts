@@ -1,20 +1,19 @@
 import { connectDB, closeDB, query } from '../db/connect';
 import { PostgresDataSource } from '../db/dataSource';
+import type { SnapshotDashboard } from '../db/snapshots';
 import { makeResponse as makeOverviewResponse } from '../routes/overview';
 import { makeResponse as makeImpactResponse } from '../routes/impact';
 import { makeResponse as makeSustainabilityResponse } from '../routes/sustainability';
 import { makeResponse as makeSecurityResponse } from '../routes/security';
 import { makeResponse as makeOrganizationResponse } from '../routes/organization';
 
-type SnapshotTable = 'api_overview' | 'api_impact' | 'api_sustainability' | 'api_security' | 'api_organizations';
-
-async function upsertSnapshot(table: SnapshotTable, data: unknown): Promise<void> {
+async function upsertSnapshot(dashboard: SnapshotDashboard, data: unknown): Promise<void> {
     await query(
-        `INSERT INTO public.${table} (id, data, updated_at)
-         VALUES (1, $1::jsonb, NOW())
-         ON CONFLICT (id) DO UPDATE
+        `INSERT INTO public.api_snapshots (dashboard, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (dashboard) DO UPDATE
          SET data = EXCLUDED.data, updated_at = NOW()`,
-        [JSON.stringify(data)],
+        [dashboard, JSON.stringify(data)],
     );
 }
 
@@ -33,17 +32,17 @@ async function main(): Promise<void> {
 
         console.log(`Loaded ${repoRows.length} repos, ${secrRows.length} security records, ${orgsRows.length} orgs.`);
 
-        const snapshots: { table: SnapshotTable; data: unknown }[] = [
-            { table: 'api_overview', data: makeOverviewResponse(repoRows) },
-            { table: 'api_impact', data: makeImpactResponse(repoRows) },
-            { table: 'api_sustainability', data: makeSustainabilityResponse(repoRows) },
-            { table: 'api_security', data: makeSecurityResponse(secrRows) },
-            { table: 'api_organizations', data: makeOrganizationResponse(orgsRows) },
+        const snapshots: { dashboard: SnapshotDashboard; data: unknown }[] = [
+            { dashboard: 'overview', data: makeOverviewResponse(repoRows) },
+            { dashboard: 'impact', data: makeImpactResponse(repoRows) },
+            { dashboard: 'sustainability', data: makeSustainabilityResponse(repoRows) },
+            { dashboard: 'security', data: makeSecurityResponse(secrRows) },
+            { dashboard: 'organizations', data: makeOrganizationResponse(orgsRows) },
         ];
 
-        for (const { table, data } of snapshots) {
-            await upsertSnapshot(table, data);
-            console.log(`Updated public.${table}`);
+        for (const { dashboard, data } of snapshots) {
+            await upsertSnapshot(dashboard, data);
+            console.log(`Updated public.api_snapshots (${dashboard})`);
         }
 
         console.log('All aggregated snapshots refreshed successfully.');

@@ -33,13 +33,9 @@
 - ### Refresh aggregated dashboard data
     - */api/src/scripts/refreshAggregatedData.ts*
     - Generates and saves aggregated dashboard data in PostgreSQL so that the API does not need to recalculate it for every unfiltered request.
-    - Updates the following snapshot tables:
-        - `api_overview`
-        - `api_impact`
-        - `api_sustainability`
-        - `api_security`
-        - `api_organizations`
-    - Make sure the PostgreSQL database is running, the snapshot tables exist, and the parquet data has been imported before running this script.
+    - Updates the following snapshot table:
+        - `api_snapshots` (`overview`, `impact`, `sustainability`, `security`, `organizations`)
+    - Make sure the PostgreSQL database is running, the snapshot table exist, and the parquet data has been imported before running this script.
     ```bash
     # (from project root)
     (
@@ -53,4 +49,4 @@
     ```
     - Run this script after importing new parquet data or updating the underlying data to keep the saved snapshots up to date.
     - Unfiltered API requests use the saved snapshots, while requests with active filters continue to calculate aggregated data dynamically.
-    - See [Database Setup](database.md) for information on creating the snapshot tables.
+    - See [Database Setup](database.md) for information on creating the snapshot table.

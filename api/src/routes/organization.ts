@@ -42,7 +42,7 @@ export function createOrganizationRouter(dataSource: AppDataSource) {
     router.get(BASE_ORGANIZATION, async (req, res, next) => {
         try {
             if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_ORGS_FIELDS)) {
-                const snapshot = await getSnapshot<RespOrganization>('api_organizations');
+                const snapshot = await getSnapshot<RespOrganization>('organizations');
                 if (snapshot) {
                     res.json(snapshot);
                     return;
@@ -60,7 +60,7 @@ export function createOrganizationRouter(dataSource: AppDataSource) {
         router.get(`${BASE_ORGANIZATION}/${endpoint}`, async (req, res, next) => {
             try {
                 if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_ORGS_FIELDS)) {
-                    const snapshot = await getSnapshot<RespOrganization>('api_organizations');
+                    const snapshot = await getSnapshot<RespOrganization>('organizations');
                     if (snapshot) {
                         res.json({ [endpoint]: snapshot[endpoint] });
                         return;

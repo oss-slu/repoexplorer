@@ -60,7 +60,7 @@ export function createOverviewRouter(dataSource: AppDataSource) {
     router.get(BASE_OVERVIEW, async (req, res, next) => {
         try {
             if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
-                const snapshot = await getSnapshot<RespOverview>('api_overview');
+                const snapshot = await getSnapshot<RespOverview>('overview');
                 if (snapshot) {
                     res.json(snapshot);
                     return;
@@ -77,7 +77,7 @@ export function createOverviewRouter(dataSource: AppDataSource) {
         router.get(`${BASE_OVERVIEW}/${endpoint}`, async (req, res, next) => {
             try {
                 if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
-                    const snapshot = await getSnapshot<RespOverview>('api_overview');
+                    const snapshot = await getSnapshot<RespOverview>('overview');
                     if (snapshot) {
                         res.json({ [endpoint]: snapshot[endpoint] });
                         return;

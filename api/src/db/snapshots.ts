@@ -1,9 +1,12 @@
 import { query } from './connect';
 
-export type SnapshotTable = 'api_overview' | 'api_impact' | 'api_sustainability' | 'api_security' | 'api_organizations';
+export type SnapshotDashboard = 'overview' | 'impact' | 'sustainability' | 'security' | 'organizations';
 
-export async function getSnapshot<T>(table: SnapshotTable): Promise<T | null> {
-    const result = await query<{ data: T }>(`SELECT data FROM public.${table} WHERE id = 1`);
+export async function getSnapshot<T>(dashboard: SnapshotDashboard): Promise<T | null> {
+    const result = await query<{ data: T }>(
+        'SELECT data FROM public.api_snapshots WHERE dashboard = $1',
+        [dashboard]
+    );
     return result.rows[0]?.data ?? null;
 }
 

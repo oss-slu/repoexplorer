@@ -12,12 +12,12 @@ jest.unstable_mockModule('../../db/connect', () => ({
 
 const { getSnapshot, hasActiveFilters } = await import('../../db/snapshots');
 
-const snapshotTables = [
-    'api_overview',
-    'api_impact',
-    'api_sustainability',
-    'api_security',
-    'api_organizations'
+const snapshotDashboards = [
+    'overview',
+    'impact',
+    'sustainability',
+    'security',
+    'organizations',
 ] as const;
 
 describe('snapshot helpers', () => {
@@ -25,25 +25,28 @@ describe('snapshot helpers', () => {
         queryMock.mockReset();
     });
 
-    it.each(snapshotTables)('reads the saved dataset from public.%s', async (table) => {
-        const expected = { value: `saved-${table}` };
+    it.each(snapshotDashboards)('reads the saved dataset for %s from public.api_snapshots', async (dashboard) => {
+        const expected = { value: `saved-${dashboard}` };
         queryMock.mockResolvedValue({ rows: [{ data: expected }] });
 
-        await expect(getSnapshot<typeof expected>(table)).resolves.toEqual(expected);
-        expect(queryMock).toHaveBeenCalledWith(`SELECT data FROM public.${table} WHERE id = 1`);
+        await expect(getSnapshot<typeof expected>(dashboard)).resolves.toEqual(expected);
+        expect(queryMock).toHaveBeenCalledWith(
+            'SELECT data FROM public.api_snapshots WHERE dashboard = $1',
+            [dashboard],
+        );
     });
 
     it('returns null when the snapshot has not been populated', async () => {
         queryMock.mockResolvedValue({ rows: [] });
 
-        await expect(getSnapshot('api_overview')).resolves.toBeNull();
-    });   
+        await expect(getSnapshot('overview')).resolves.toBeNull();
+    });
 
     it('propagates database errors', async () => {
         queryMock.mockRejectedValue(new Error('database unavailable'));
 
-        await expect(getSnapshot('api_overview')).rejects.toThrow('database unavailable');
-    });  
+        await expect(getSnapshot('overview')).rejects.toThrow('database unavailable');
+    });
 
     describe('hasActiveFilters', () => {
         const filterableFields = {

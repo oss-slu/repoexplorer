@@ -36,7 +36,7 @@ export function createImpactRouter(dataSource: AppDataSource) {
     router.get(BASE_IMPACT, async (req, res, next) => {
         try {
             if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
-                const snapshot = await getSnapshot<RespImpact>('api_impact');
+                const snapshot = await getSnapshot<RespImpact>('impact');
                 if (snapshot) {
                     res.json(snapshot);
                     return;
@@ -54,7 +54,7 @@ export function createImpactRouter(dataSource: AppDataSource) {
         router.get(`${BASE_IMPACT}/${endpoint}`, async (req, res, next) => {
             try {
                 if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
-                    const snapshot = await getSnapshot<RespImpact>('api_impact');
+                    const snapshot = await getSnapshot<RespImpact>('impact');
                     if (snapshot) {
                         res.json({ [endpoint]: snapshot[endpoint] });
                         return;

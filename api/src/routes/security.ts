@@ -106,7 +106,7 @@ export function createSecurityRouter(dataSource: AppDataSource) {
     router.get(BASE_SECURITY, async (req, res, next) => {
         try {
             if (isPostgresDataSource && !hasSecurityFilters(req.query)) {
-                const snapshot = await getSnapshot<RespSecurity>('api_security');
+                const snapshot = await getSnapshot<RespSecurity>('security');
                 if (snapshot) {
                     res.json(snapshot);
                     return;
@@ -192,7 +192,7 @@ export function createSecurityRouter(dataSource: AppDataSource) {
                 }
 
                 if (isPostgresDataSource && !hasSecurityFilters(req.query)) {
-                    const snapshot = await getSnapshot<RespSecurity>('api_security');
+                    const snapshot = await getSnapshot<RespSecurity>('security');
                     if (snapshot) {
                         res.json({ [endpoint]: snapshot[endpoint] });
                         return;

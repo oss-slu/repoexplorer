@@ -15,11 +15,11 @@ const { createApp } = await import('../../app');
 const { PostgresDataSource } = await import('../../db/dataSource');
 
 const snapshotRoutes = [
-    { table: 'api_overview', root: '/overview', field: 'totalRepos' },
-    { table: 'api_impact', root: '/impact', field: 'totalStars' },
-    { table: 'api_sustainability', root: '/sustainability', field: 'avgContributors' },
-    { table: 'api_security', root: '/security', field: 'avgScorePerMetric' },
-    { table: 'api_organizations', root: '/organization', field: 'totalOrganizations' },
+    { dashboard: 'overview', root: '/overview', field: 'totalRepos' },
+    { dashboard: 'impact', root: '/impact', field: 'totalStars' },
+    { dashboard: 'sustainability', root: '/sustainability', field: 'avgContributors' },
+    { dashboard: 'security', root: '/security', field: 'avgScorePerMetric' },
+    { dashboard: 'organizations', root: '/organization', field: 'totalOrganizations' },
 ] as const;
 
 const filteredRoutes = [
@@ -39,7 +39,7 @@ describe('dashboard snapshot routes', () => {
         queryMock.mockReset();
     });
 
-    it.each(snapshotRoutes)('serves the $table snapshot for $root', async ({ table, root, field }) => {
+    it.each(snapshotRoutes)('serves the $dashboard snapshot for $root', async ({ dashboard, root, field }) => {
         const snapshot: Record<string, unknown> = {
             [field]: `saved-${field}`,
             marker: 'from snapshot',
@@ -52,15 +52,18 @@ describe('dashboard snapshot routes', () => {
         expect(response.status).toBe(200);
         expect(response.body).toEqual(snapshot);
         expect(queryMock).toHaveBeenCalledTimes(1);
-        expect(queryMock).toHaveBeenCalledWith(`SELECT data FROM public.${table} WHERE id = 1`);
+        expect(queryMock).toHaveBeenCalledWith(
+            'SELECT data FROM public.api_snapshots WHERE dashboard = $1',
+            [dashboard],
+        );
     });
 
     it.each([
-        { table: 'api_overview', root: '/overview', query: { university: 'All', stargazersCount: '0' } },
-        { table: 'api_impact', root: '/impact', query: { language: '' } },
-        { table: 'api_security', root: '/security', query: { license: 'All' } },
-        { table: 'api_organizations', root: '/organization', query: { university: 'All' } },
-    ])('serves the $table snapshot when filter values mean "no filter": $query', async ({ table, root, query }) => {
+        { dashboard: 'overview', root: '/overview', query: { university: 'All', stargazersCount: '0' } },
+        { dashboard: 'impact', root: '/impact', query: { language: '' } },
+        { dashboard: 'security', root: '/security', query: { license: 'All' } },
+        { dashboard: 'organizations', root: '/organization', query: { university: 'All' } },
+    ])('serves the $dashboard snapshot when filter values mean "no filter": $query', async ({ dashboard, root, query }) => {
         queryMock.mockResolvedValue({ rows: [{ data: { marker: 'from snapshot' } }] });
 
         const response = await request(createPostgresApp()).get(root).query(query);
@@ -68,7 +71,10 @@ describe('dashboard snapshot routes', () => {
         expect(response.status).toBe(200);
         expect(response.body).toEqual({ marker: 'from snapshot' });
         expect(queryMock).toHaveBeenCalledTimes(1);
-        expect(queryMock).toHaveBeenCalledWith(`SELECT data FROM public.${table} WHERE id = 1`);
+        expect(queryMock).toHaveBeenCalledWith(
+            'SELECT data FROM public.api_snapshots WHERE dashboard = $1',
+            [dashboard],
+        );
     });
 
     it.each(filteredRoutes)('skips snapshot reads for filtered requests to $root', async ({ root, query }) => {
@@ -78,7 +84,7 @@ describe('dashboard snapshot routes', () => {
 
         expect(response.status).toBe(200);
         expect(queryMock).toHaveBeenCalled();
-        expect(queryMock.mock.calls.some(([sql]) => sql.includes('public.api_'))).toBe(false);
+        expect(queryMock.mock.calls.some(([sql]) => sql.includes('public.api_snapshots'))).toBe(false);
     });
 
     it('filters repo rows in Postgres for filtered dashboard requests', async () => {
@@ -148,7 +154,10 @@ describe('dashboard snapshot routes', () => {
         expect(response.status).toBe(200);
         expect(response.body.totalRepos).toBe(0);
         expect(queryMock).toHaveBeenCalledTimes(2);
-        expect(queryMock.mock.calls[0][0]).toBe('SELECT data FROM public.api_overview WHERE id = 1');
+        expect(queryMock.mock.calls[0]).toEqual([
+            'SELECT data FROM public.api_snapshots WHERE dashboard = $1',
+            ['overview'],
+        ]);
         expect(queryMock.mock.calls[1][0]).toMatch(/FROM repositories_parquet/);
     });
 

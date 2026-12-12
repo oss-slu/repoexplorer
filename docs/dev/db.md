@@ -92,7 +92,7 @@ To configure the API to retrieve data from PostgreSQL, add or update the followi
 DATA_SOURCE=postgres
 ```
 
-Make sure the database has been configured, the Parquet data has been imported, and the snapshot tables have been created before using this option. Run the aggregated data refresh script to populate the snapshot tables.
+Make sure the database has been configured, the Parquet data has been imported, and the snapshot table has been created before using this option. Run the aggregated data refresh script to populate the snapshot table.
 
 After updating the configuration, rebuild and restart the API container from the repository root:
 
@@ -108,21 +108,17 @@ When PostgreSQL is selected as the API data source, RepoExplorer uses precompute
 
 Instead of recalculating aggregated data for every unfiltered dashboard request, the API can retrieve previously calculated results from PostgreSQL.
 
-### Snapshot Tables
+### Snapshot Table
 
-The snapshot tables are defined in `scripts/db/schema_api.sql`.
+The snapshot table is defined in `scripts/db/schema_api.sql`.
 
 | Table | Description |
 | --- | --- |
-| `api_overview` | Aggregated repository overview metrics |
-| `api_impact` | Aggregated repository impact metrics |
-| `api_sustainability` | Aggregated repository sustainability metrics |
-| `api_security` | Aggregated repository security metrics |
-| `api_organizations` | Aggregated organization metrics |
+| `api_snapshots` | Aggregated dashboard metrics keyed by `dashboard` (`overview`, `impact`, `sustainability`, `security`, `organizations`) |
 
-Each snapshot table contains three columns:
+The `api_snapshots` table contains three columns:
 
-- `id`: A primary key restricted to `1`, allowing one snapshot per table.
+- `dashboard`: Primary key identifying the dashboard (`overview`, `impact`, `sustainability`, `security`, or `organizations`).
 - `data`: The aggregated dashboard response stored in JSONB format.
 - `updated_at`: The timestamp of the most recent snapshot update.
 
@@ -135,7 +131,7 @@ The script:
 1. Connects to PostgreSQL.
 2. Retrieves repository, security, and organization data using `PostgresDataSource`.
 3. Calculates aggregated data using the existing dashboard response functions.
-4. Inserts or updates the corresponding snapshot tables.
+4. Inserts or updates the corresponding rows in `api_snapshots`.
 5. Closes the database connection.
 
 The snapshots should be refreshed after importing new data or making changes to the underlying datasets or aggregation logic.
@@ -151,7 +147,7 @@ The API handles dashboard requests differently depending on the selected data so
 - **Unfiltered PostgreSQL requests:** Retrieve precomputed data from the corresponding snapshot table.
 - **Filtered PostgreSQL requests:** Retrieve the underlying data, apply the requested filters, and calculate the response dynamically.
 - **Missing snapshot data:** Fall back to calculating the response dynamically when the snapshot table exists but does not contain a saved response.
-- **JSON requests:** Continue to retrieve and process data from the sample JSON files without using snapshot tables.
+- **JSON requests:** Continue to retrieve and process data from the sample JSON files without using the snapshot table.
 
 This approach reduces repeated calculations while maintaining support for interactive dashboard filters.
 

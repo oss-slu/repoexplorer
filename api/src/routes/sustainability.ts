@@ -40,7 +40,7 @@ export function createSustainabilityRouter(dataSource: AppDataSource) {
     router.get(BASE_SUSTAINABILITY, async (req, res, next) => {
         try {
             if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
-                const snapshot = await getSnapshot<respSustainability>('api_sustainability');
+                const snapshot = await getSnapshot<respSustainability>('sustainability');
                 if (snapshot) {
                     res.json(snapshot);
                     return;
@@ -58,7 +58,7 @@ export function createSustainabilityRouter(dataSource: AppDataSource) {
         router.get(`${BASE_SUSTAINABILITY}/${endpoint}`, async (req, res, next) => {
             try {
                 if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
-                    const snapshot = await getSnapshot<respSustainability>('api_sustainability');
+                    const snapshot = await getSnapshot<respSustainability>('sustainability');
                     if (snapshot) {
                         res.json({ [endpoint]: snapshot[endpoint] });
                         return;

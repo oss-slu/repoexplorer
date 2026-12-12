@@ -44,7 +44,7 @@ psql -h 127.0.0.1 -p "${PGPORT:-5433}" -U "$PGUSER" -d "$PGDATABASE"
 
 1. `scripts/db/setup.sql` creates or updates the restricted application role, grants access to the database and `public` schema, and sets default privileges.
 2. `scripts/db/schema.sql` creates `repositories`, `organizations`, and `security`, applies the reusable `repository-scraping.sql` table/grant script, then grants table access to the application role. That script also creates the finder checkpoint and ETag tables. The Docker image copies the finder SQL files beside the schema file so its `\ir` includes work during initialization.
-3. `scripts/db/schema_api.sql` creates the five tables used to store aggregated dashboard responses.
+3. `scripts/db/schema_api.sql` creates the `api_snapshots` table used to store aggregated dashboard responses.
 4. `scripts/db/schema_parquet.sql` creates the tables used to store imported repository, security, and organization data.
 
 The Compose volume keeps database contents across container recreation and restart. Initialization files run automatically only when PostgreSQL finds an empty data directory. Changing `POSTGRES_USER`, `POSTGRES_PASSWORD`, or `PGDATABASE` in `.env` does not rename the existing administrator or change its password/database inside a volume that was already initialized.
@@ -85,33 +85,29 @@ docker compose up --build -d
 
 ## Aggregated Dashboard Snapshots
 
-RepoExplorer stores precomputed dashboard responses in five PostgreSQL tables:
+RepoExplorer stores precomputed dashboard responses in one PostgreSQL table:
 
-- `public.api_overview`
-- `public.api_impact`
-- `public.api_sustainability`
-- `public.api_security`
-- `public.api_organizations`
+- `public.api_snapshots` (keyed by `dashboard`: `overview`, `impact`, `sustainability`, `security`, `organizations`)
 
-These tables are defined in `scripts/db/schema_api.sql`. Each table stores a single aggregated response in JSONB format along with a timestamp indicating when the snapshot was last updated.
+This table is defined in `scripts/db/schema_api.sql`. Each row stores a single dashboard's aggregated response in JSONB format along with a timestamp indicating when the snapshot was last updated.
 
-The snapshot tables are created automatically when a new database volume is initialized. Existing database volumes require the new schema to be applied manually if the tables do not already exist.
+The snapshot table is created automatically when a new database volume is initialized. Existing database volumes require the new schema to be applied manually if the table does not already exist.
 
-To create the snapshot tables in an existing database volume, run the following command from the repository root:
+To create the snapshot table in an existing database volume, run the following command from the repository root:
 
 ```sh
 docker compose exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$PGDATABASE" -v ON_ERROR_STOP=1' < scripts/db/schema_api.sql
 ```
 
-This creates the snapshot tables without deleting or modifying existing database records.
+This creates the snapshot table without deleting or modifying existing database records.
 
-After importing Parquet data into PostgreSQL, developers should run the aggregated data refresh script to populate the snapshot tables. The script should also be run whenever the underlying data or aggregation logic changes.
+After importing Parquet data into PostgreSQL, developers should run the aggregated data refresh script to populate the snapshot table. The script should also be run whenever the underlying data or aggregation logic changes.
 
 For more information, see the [API Database Connection](db.md) and [Developer Setup Scripts](setup_scripts.md).
 
 ## Dataset snapshot and field mapping
 
-The PostgreSQL data source retrieves repository, organization, and security data from `repositories_parquet`, `organizations_parquet`, and `security_parquet`. Aggregated dashboard responses are stored separately in the five snapshot tables. The `repository_scraping` table is used for raw data collection and does not directly affect dashboard reads. The field mappings below describe the original database tables.
+The PostgreSQL data source retrieves repository, organization, and security data from `repositories_parquet`, `organizations_parquet`, and `security_parquet`. Aggregated dashboard responses are stored in the snapshot table. The `repository_scraping` table is used for raw data collection and does not directly affect dashboard reads. The field mappings below describe the original database tables.
 
 The primary keys reflect the available fixtures: `(id, university)` for repositories and repository scraping, `(login, university)` for organizations, and `html_url` for security. Repository IDs repeat across universities, so `id` alone is not a key. The uniqueness observations do not guarantee the full upstream data; check full data before changing these keys or adding other uniqueness constraints. No full Parquet data files were present locally when this schema was prepared.
 

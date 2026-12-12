@@ -78,17 +78,13 @@ These routes work with either JSON or PostgreSQL without requiring changes to th
 
 ## Aggregated Dashboard Data
 
-When PostgreSQL is selected as the data source, the API can retrieve precomputed dashboard responses from the following snapshot tables:
+When PostgreSQL is selected as the data source, the API can retrieve precomputed dashboard responses from the following snapshot table:
 
-- `api_overview`
-- `api_impact`
-- `api_sustainability`
-- `api_security`
-- `api_organizations`
+- `api_snapshots` (stores one row per dashboard: `overview`, `impact`, `sustainability`, `security`, `organizations`)
 
 Unfiltered dashboard requests use the saved snapshots when available. Requests with active filters continue to retrieve and process the underlying data dynamically.
 
-If a snapshot table exists but does not contain a saved response, the API calculates the response dynamically. The JSON data source continues to work without using snapshot tables.
+If a snapshot table exists but does not contain a saved response, the API calculates the response dynamically. The JSON data source continues to work without using the snapshot table.
 
 The snapshots are generated using the `refreshAggregatedData.ts` script and should be refreshed whenever the underlying data or aggregation logic changes.
 
