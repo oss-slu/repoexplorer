@@ -1,3 +1,4 @@
+import '../env';
 import { connectDB, closeDB, query } from '../db/connect';
 import { PostgresDataSource } from '../db/dataSource';
 import type { SnapshotDashboard } from '../db/snapshots';
@@ -8,12 +9,12 @@ import { makeResponse as makeSecurityResponse } from '../routes/security';
 import { makeResponse as makeOrganizationResponse } from '../routes/organization';
 
 async function upsertSnapshot(dashboard: SnapshotDashboard, data: unknown): Promise<void> {
-    await query(
-        `INSERT INTO public.api_snapshots (dashboard, data, updated_at)
-         VALUES ($1, $2::jsonb, NOW())
-         ON CONFLICT (dashboard) DO UPDATE
-         SET data = EXCLUDED.data, updated_at = NOW()`,
-        [dashboard, JSON.stringify(data)],
+    await query(`
+        INSERT INTO public.api_snapshots (dashboard, data, updated_at)
+        VALUES ($1, $2::jsonb, NOW())
+        ON CONFLICT (dashboard) DO UPDATE
+        SET data = EXCLUDED.data, updated_at = NOW()
+        `, [dashboard, JSON.stringify(data)],
     );
 }
 

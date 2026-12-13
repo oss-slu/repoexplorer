@@ -124,7 +124,7 @@ The `api_snapshots` table contains three columns:
 
 ### Generating and Refreshing Snapshots
 
-The `api/src/scripts/refreshAggregatedData.ts` script generates and refreshes the aggregated dashboard data.
+The `api/src/scripts/refreshSnapshots.ts` script generates and refreshes the aggregated dashboard data.
 
 The script:
 

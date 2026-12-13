@@ -72,11 +72,11 @@ jest.unstable_mockModule('../../routes/organization', () => ({
     makeResponse: makeOrganizationResponseMock,
 }));
 
-describe('refreshAggregatedData script', () => {
+describe('refreshSnapshots script', () => {
     it('updates and inserts all 5 dashboard snapshots with their generated JSON data', async () => {
         queryMock.mockResolvedValue({ rows: [] });
 
-        await import('../../scripts/refreshAggregatedData');
+        await import('../../scripts/refreshSnapshots');
         await refreshFinished;
 
         const expectedDashboards = [

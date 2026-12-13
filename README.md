@@ -126,7 +126,34 @@ For additional information, see the [Data Source Documentation](docs/dev/DataSou
 
 For a more detailed explanation of the system architecture, component responsibilities, and data flow, see the [System Overview](docs/dev/system_overview.md) and [System Architecture Diagram](docs/dev/system_architecture_diagram.png).
 
-## Project Installation and Setup
+## Current Quick-Setup Guide
+#### For developers who already have the repo configured locally (.env file already created)
+### 1. Tear down and rebuild Postgres container
+```bash 
+docker compose down --rmi all -v db
+docker compose up --build -d db
+```
+
+### 2. Import project data from Parquet files
+```bash
+cd api
+npm run build:db 
+# calls localParquet.ts, insertParquet.ts, and refreshSnapshots.ts
+```
+
+### 3. Start API container
+```bash
+cd ..
+docker compose up --build -d api
+```
+
+### 4. Start Vite dev server
+```bash
+cd app
+npm run dev
+```
+
+## Fresh Project Installation and Setup
 
 ### 1. Install Docker Desktop
 

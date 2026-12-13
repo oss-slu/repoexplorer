@@ -86,7 +86,7 @@ Unfiltered dashboard requests use the saved snapshots when available. Requests w
 
 If a snapshot table exists but does not contain a saved response, the API calculates the response dynamically. The JSON data source continues to work without using the snapshot table.
 
-The snapshots are generated using the `refreshAggregatedData.ts` script and should be refreshed whenever the underlying data or aggregation logic changes.
+The snapshots are generated using the `refreshSnapshots.ts` script and should be refreshed whenever the underlying data or aggregation logic changes.
 
 For more information, see the [API Database Connection](db.md) and [Developer Setup Scripts](setup_scripts.md).
 

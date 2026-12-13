@@ -1,3 +1,4 @@
+import '../env';
 import { parseArgs } from 'node:util';
 import { findRecentParquetInDir, getParquet, readParquetFile, parquetToObjects } from '../utils/parquet';
 import { query, pool } from '../db/connect';
