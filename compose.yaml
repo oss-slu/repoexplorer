@@ -14,7 +14,7 @@ services:
         env_file:
             - .env
         ports:
-            - '127.0.0.1:${PGPORT:-5433}:5432'
+            - '127.0.0.1:${PGPORT:-5433}:${PGPORT:-5433}'
         volumes:
             - db-data:/var/lib/postgresql/data
         healthcheck:

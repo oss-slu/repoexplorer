@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../../app';
 import sampleSecrData from '../../../data/sample/sampleSecrData.json';
+import sampleRepoData from '../../../data/sample/sampleRepoData.json';
 
 const SECURITY_FIELDS = ['securityScorecardByRepo', 'avgScorePerMetric'] as const;
 
@@ -79,5 +80,56 @@ describe('GET /security', () => {
         const res = await request(createApp()).get('/security/notAField');
 
         expect(res.status).toBe(404);
+    });
+});
+
+describe('GET /security repository filters (sample data)', () => {
+    const securityRowsForRepos = (matches: (repo: (typeof sampleRepoData)[number]) => boolean) => {
+        const urls = new Set(sampleRepoData.filter(matches).map((repo) => repo.htmlUrl));
+        return sampleSecrData.filter((row) => urls.has(row.htmlUrl));
+    };
+
+    it.each([
+        {
+            name: 'university',
+            query: { university: 'university of california, berkeley' },
+            matches: (repo: (typeof sampleRepoData)[number]) =>
+                repo.university === 'University of California, Berkeley',
+        },
+        {
+            name: 'repoLicense as the repository license',
+            query: { repoLicense: 'MIT' },
+            matches: (repo: (typeof sampleRepoData)[number]) => repo.license === 'mit',
+        },
+        {
+            name: 'repo filters when the scorecard license filter is All',
+            query: { license: 'All', university: 'University of California, Berkeley' },
+            matches: (repo: (typeof sampleRepoData)[number]) =>
+                repo.university === 'University of California, Berkeley',
+        },
+    ])('filters scorecard rows by $name', async ({ query, matches }) => {
+        const expected = securityRowsForRepos(matches);
+        expect(expected.length).toBeGreaterThan(0);
+
+        const app = createApp();
+        const [count, table] = await Promise.all([
+            request(app).get('/security/securityScorecardByRepo/count').query(query),
+            request(app)
+                .get('/security/securityScorecardByRepo')
+                .query({ ...query, limit: 1000 }),
+        ]);
+
+        expect(count.body).toEqual({ totalCount: expected.length });
+        expect(table.body.securityScorecardByRepo.map((row: { htmlUrl: string }) => row.htmlUrl).sort()).toEqual(
+            expected.map((row) => row.htmlUrl).sort(),
+        );
+    });
+
+    it('ignores repo filters when the scorecard license filter is active', async () => {
+        const res = await request(createApp())
+            .get('/security/securityScorecardByRepo/count')
+            .query({ license: '9', university: 'does-not-exist' });
+
+        expect(res.body.totalCount).toBe(sampleSecrData.filter((row) => String(row.license) === '9').length);
     });
 });

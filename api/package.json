@@ -1,11 +1,13 @@
 {
     "name": "oss-orb-backend",
     "private": true,
-    "version": "0.0.0",
+    "version": "1.0.0",
     "type": "module",
     "scripts": {
         "build": "tsup src/main.ts --format esm --target node20 --out-dir dist",
+        "build:db": "tsx src/scripts/localParquet.ts && tsx src/scripts/insertParquet.ts && tsx src/scripts/refreshSnapshots.ts",
         "test": "node --experimental-vm-modules node_modules/.bin/jest",
+        "test:db": "RUN_DB_TESTS=1 node --env-file-if-exists=../.env --max-old-space-size=4096 --experimental-vm-modules node_modules/.bin/jest src/tests/integration",
         "lint": "eslint .",
         "fmt": "prettier --write **/*.{ts,js,json}"
     },
@@ -34,6 +36,7 @@
         "supertest": "^7.2.2",
         "ts-jest": "^29.4.12",
         "tsup": "^9.0.0",
+        "tsx": "^4.23.16",
         "typescript": "~6.0.2",
         "typescript-eslint": "^8.65.0"
     }

@@ -1,4 +1,4 @@
-import { filterData } from '../../utils/filter';
+import { filterData, getActiveFilterValues, hasActiveFilters } from '../../utils/filter';
 
 describe('filterData', () => {
     const repositories = [
@@ -50,5 +50,49 @@ describe('filterData', () => {
         const result = filterData(repositories, { stargazersCount: 'invalid' }, filterableFields);
 
         expect(result).toHaveLength(0);
+    });
+
+    test('treats empty, All and zero-minimum values as no filter', () => {
+        expect(filterData(repositories, { language: 'All', stargazersCount: '0' }, filterableFields)).toHaveLength(3);
+        expect(filterData(repositories, { language: '' }, filterableFields)).toHaveLength(3);
+        expect(filterData(repositories, { language: ['All', 'Python'] }, filterableFields)).toHaveLength(2);
+    });
+
+    test('never matches null row values', () => {
+        const rows = [{ language: null, stargazersCount: null }, ...repositories];
+
+        expect(filterData(rows, { language: 'null' }, filterableFields)).toHaveLength(0);
+        expect(filterData(rows, { stargazersCount: '1' }, filterableFields)).toHaveLength(3);
+    });
+
+    test('compares numeric text values numerically for minimum filters', () => {
+        const orgs = [{ score: '0.2' }, { score: '0.9' }, { score: '1' }, { score: '' }, { score: 'n/a' }];
+
+        expect(filterData(orgs, { score: '0.5' }, { score: 'min' })).toEqual([{ score: '0.9' }, { score: '1' }]);
+    });
+});
+
+describe('getActiveFilterValues', () => {
+    test.each([
+        { raw: undefined, mode: 'exact', expected: null },
+        { raw: '', mode: 'exact', expected: null },
+        { raw: 'All', mode: 'exact', expected: null },
+        { raw: '0', mode: 'exact', expected: ['0'] },
+        { raw: '0', mode: 'min', expected: null },
+        { raw: 0, mode: 'min', expected: null },
+        { raw: ['All', 'SLU'], mode: 'exact', expected: ['SLU'] },
+        { raw: { nested: 'x' }, mode: 'exact', expected: [] },
+    ] as const)('$raw ($mode) -> $expected', ({ raw, mode, expected }) => {
+        expect(getActiveFilterValues(raw, mode)).toEqual(expected);
+    });
+});
+
+describe('hasActiveFilters', () => {
+    test('agrees with filterData about which values filter', () => {
+        const fields = { language: 'exact', stargazersCount: 'min' } as const;
+
+        expect(hasActiveFilters({ language: 'All', stargazersCount: '0' }, fields)).toBe(false);
+        expect(hasActiveFilters({ stargazersCount: '1' }, fields)).toBe(true);
+        expect(hasActiveFilters({ other: 'x' }, fields)).toBe(false);
     });
 });

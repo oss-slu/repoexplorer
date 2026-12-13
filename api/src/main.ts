@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env'
 import { createApp } from './app';
 import { PORT, VITE_ORIGIN } from './consts';
 import { connectDB, closeDB } from './db/connect';

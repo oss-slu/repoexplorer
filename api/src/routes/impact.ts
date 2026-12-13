@@ -4,7 +4,8 @@ import type { RespImpact } from '../types/routes';
 import type { repoData } from '../types/appData';
 import type { AppDataSource } from '../types/AppDataSource';
 import { getSum, makeNumericDistributionArray, makeImpactIndicatorsArray } from '../utils/math';
-import { filterData } from '../utils/filter';
+import { PostgresDataSource } from '../db/dataSource';
+import { getSnapshot, hasActiveFilters } from '../db/snapshots';
 
 // Create endpoint map: the string is the /destination and the function call gets the appropriate data
 const SUB_ENDPOINTS = {
@@ -21,21 +22,27 @@ const SUB_ENDPOINTS = {
 
 const endpoints = Object.keys(SUB_ENDPOINTS) as (keyof RespImpact)[];
 
-function makeResponse(rows: repoData[]): RespImpact {
+export function makeResponse(rows: repoData[]): RespImpact {
     return Object.fromEntries(
         endpoints.map((endpoint) => [endpoint, SUB_ENDPOINTS[endpoint](rows)]),
     ) as unknown as RespImpact;
 }
 
-
 export function createImpactRouter(dataSource: AppDataSource) {
     const router = Router();
+    const isPostgres = dataSource instanceof PostgresDataSource;
 
     // Register primary GET response
     router.get(BASE_IMPACT, async (req, res, next) => {
         try {
-            const data = await dataSource.getRepoData();
-            const filtered = filterData(data, req.query, FILTERABLE_REPO_FIELDS);
+            if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
+                const snapshot = await getSnapshot<RespImpact>('impact');
+                if (snapshot) {
+                    res.json(snapshot);
+                    return;
+                }
+            }
+            const filtered = await dataSource.getRepoData(req.query);
             res.json(makeResponse(filtered));
         } catch (error) {
             next(error);
@@ -46,8 +53,14 @@ export function createImpactRouter(dataSource: AppDataSource) {
     for (const endpoint of endpoints) {
         router.get(`${BASE_IMPACT}/${endpoint}`, async (req, res, next) => {
             try {
-                const data = await dataSource.getRepoData();
-                const filtered = filterData(data, req.query, FILTERABLE_REPO_FIELDS);
+                if (isPostgres && !hasActiveFilters(req.query, FILTERABLE_REPO_FIELDS)) {
+                    const snapshot = await getSnapshot<RespImpact>('impact');
+                    if (snapshot) {
+                        res.json({ [endpoint]: snapshot[endpoint] });
+                        return;
+                    }
+                }
+                const filtered = await dataSource.getRepoData(req.query);
                 const value = SUB_ENDPOINTS[endpoint](filtered);
                 res.json({ [endpoint]: value });
             } catch (error) {

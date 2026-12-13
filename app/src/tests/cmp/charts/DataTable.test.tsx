@@ -147,6 +147,53 @@ describe('DataTable', () => {
         expect(await screen.findByText('https://github.com/example/repo-500')).toBeInTheDocument();
     });
 
+    it('shows full organization count when only first page loaded', async () => {
+        const firstPage = Array.from({ length: 500 }, (_, index) => ({
+            login: `org-${index + 1}`,
+        }));
+
+        const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+            const url = new URL(String(input), 'http://localhost');
+
+            if (url.pathname.endsWith('/count')) {
+                return {
+                    ok: true,
+                    json: async () => ({ totalCount: 18801 }),
+                } as Response;
+            }
+
+            return {
+                ok: true,
+                json: async () => firstPage,
+            } as Response;
+        });
+
+        globalThis.fetch = fetchMock as typeof fetch;
+
+        render(
+            <DataTable
+                title="Browse Organizations"
+                endpoint="organization/organizations"
+                filters={{ university: ['Biohub'] }}
+                scrollable
+                showRowMessage
+            />,
+        );
+
+        expect(await screen.findByText(/of 18801/)).toBeInTheDocument();
+        expect(screen.getByText('org-500')).toBeInTheDocument();
+
+        const requested = fetchMock.mock.calls.map(([input]) => new URL(String(input), 'http://localhost'));
+        const pageUrl = requested.find((url) => url.pathname.endsWith('/organization/organizations'));
+        const countUrl = requested.find((url) => url.pathname.endsWith('/organization/organizations/count'));
+
+        expect(pageUrl?.searchParams.get('limit')).toBe('500');
+        expect(pageUrl?.searchParams.get('offset')).toBe('0');
+        expect(pageUrl?.searchParams.get('university')).toBe('Biohub');
+        expect(countUrl?.searchParams.get('university')).toBe('Biohub');
+        expect(countUrl?.searchParams.has('limit')).toBe(false);
+    });
+
     it.each([
         {
             tableName: 'Browse Repositories',
@@ -161,6 +208,13 @@ describe('DataTable', () => {
             isSecurity: true,
             firstRow: 'https://github.com/example/repo-1',
             nextRow: 'https://github.com/example/repo-501',
+        },
+        {
+            tableName: 'Browse Organizations',
+            endpoint: 'organization/organizations',
+            isSecurity: false,
+            firstRow: 'Repository 1',
+            nextRow: 'Repository 501',
         }
     ])
     ('loads next 500 rows on $tableName when scrolling near bottom', 
