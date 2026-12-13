@@ -984,7 +984,7 @@ const COMMUNITY_FILES = [
  * first, so the HTTP error policy decides whether the repository is skipped.
  */
 class GraphQLRepositoryReader implements RepositoryContentReader {
-    private readonly snapshot: Promise<GraphQLRepositorySnapshot | undefined>;
+    private snapshotPromise?: Promise<GraphQLRepositorySnapshot | undefined>;
     private readonly kinds = new Map<string, EntryKind>();
     private readonly inlinedBlobs = new Map<string, GraphQLGitObject>();
     /** Listings built from GraphQL trees, whose entry kinds are known. */
@@ -1001,11 +1001,16 @@ class GraphQLRepositoryReader implements RepositoryContentReader {
         private readonly id: number,
     ) {
         [this.owner, this.name] = fullName.split('/');
-        this.snapshot = batcher
-            .snapshot({ owner: this.owner, name: this.name, id })
-            .then((result) => this.resolveSnapshot(result));
-        // Every read awaits the snapshot; this only prevents an unobserved rejection.
-        this.snapshot.catch(() => undefined);
+    }
+
+    /**
+     * Requested on first read, which callers issue in the same tick as
+     * construction, so the batcher still coalesces it with other repositories.
+     */
+    private get snapshot(): Promise<GraphQLRepositorySnapshot | undefined> {
+        return (this.snapshotPromise ??= this.batcher
+            .snapshot({ owner: this.owner, name: this.name, id: this.id })
+            .then((result) => this.resolveSnapshot(result)));
     }
 
     async listOptionalDirectory(
